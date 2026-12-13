@@ -1,0 +1,134 @@
+.voltra-nav {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  height: var(--nav-height);
+  background: rgba(7, 8, 7, 0.84);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.voltra-nav-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.voltra-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.voltra-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+}
+
+.voltra-nav-link {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px 2px;
+  transition: color 0.18s ease;
+}
+
+.voltra-nav-link:hover,
+.voltra-nav-link.active {
+  color: var(--volt);
+}
+
+.voltra-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mode-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 4px;
+  background: rgba(210, 255, 31, 0.08);
+  border: 1px solid rgba(210, 255, 31, 0.25);
+  color: var(--volt);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.mode-switch-pill:hover {
+  background: rgba(210, 255, 31, 0.16);
+}
+
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.mobile-drawer {
+  display: none;
+  position: fixed;
+  top: var(--nav-height);
+  left: 0;
+  right: 0;
+  background: rgba(9, 11, 9, 0.98);
+  border-bottom: 1px solid var(--volt-border);
+  padding: 18px 20px 24px;
+  z-index: 89;
+  backdrop-filter: blur(16px);
+}
+
+.mobile-drawer.open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 960px) {
+  .voltra-nav-links {
+    gap: 18px;
+  }
+}
+
+@media (max-width: 780px) {
+  .voltra-nav-links,
+  .nav-desktop-only {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+}

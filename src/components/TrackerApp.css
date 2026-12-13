@@ -1,0 +1,201 @@
+.tracker-shell {
+  min-height: calc(100vh - var(--nav-height));
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  background: var(--bg-obsidian);
+}
+
+.tracker-sidebar {
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(10, 12, 10, 0.94);
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.tracker-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tracker-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.16s ease;
+}
+
+.tracker-nav-item:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.tracker-nav-item.active {
+  color: var(--text-dark);
+  background: var(--volt);
+  border-color: var(--volt);
+}
+
+.tracker-main {
+  padding: 26px 28px 48px;
+  max-width: 1160px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.tracker-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tracker-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tracker-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tracker-card {
+  padding: 20px;
+}
+
+/* Mobile Bottom Tab Bar */
+.tracker-mobile-tabs {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 95;
+  background: rgba(10, 12, 10, 0.96);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(210, 255, 31, 0.18);
+  padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.tracker-mobile-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tracker-mobile-tab.active {
+  color: var(--volt);
+  background: rgba(210, 255, 31, 0.09);
+}
+
+/* Interval Runner List */
+.interval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.interval-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+
+.interval-row.current {
+  border-color: var(--volt);
+  background: rgba(210, 255, 31, 0.09);
+}
+
+.interval-row.done {
+  opacity: 0.5;
+}
+
+/* Responsive Breakpoints: Tablet & Mobile */
+@media (max-width: 1024px) {
+  .tracker-shell {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .tracker-nav-item span,
+  .sidebar-footer-box {
+    display: none;
+  }
+
+  .tracker-nav-item {
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .tracker-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .tracker-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .tracker-sidebar {
+    display: none;
+  }
+
+  .tracker-main {
+    padding: 18px 16px 94px;
+  }
+
+  .tracker-mobile-tabs {
+    display: grid;
+  }
+
+  .tracker-grid-3,
+  .tracker-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

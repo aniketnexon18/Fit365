@@ -1,0 +1,50 @@
+import React from 'react';
+import { VoltBolt } from './ui/VoltVisuals';
+
+export default function Footer({ onLaunchTracker, onJumpSection }) {
+  return (
+    <footer
+      style={{
+        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+        paddingBlock: 40,
+        background: '#050605',
+      }}
+    >
+      <div
+        className="container"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 20,
+        }}
+      >
+        <div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, letterSpacing: '0.12em' }}>
+            <VoltBolt size={16} />
+            <span>FIT365</span>
+          </div>
+          <p className="font-mono" style={{ fontSize: 11, color: 'var(--text-muted)', margin: '6px 0 0' }}>
+            FIT365 OS 3.1 // EVERY REP. EVERY BEAT. ACCOUNTED FOR.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
+          <button type="button" className="voltra-nav-link" onClick={() => onJumpSection('widgets')}>
+            WIDGETS
+          </button>
+          <button type="button" className="voltra-nav-link" onClick={() => onJumpSection('coach')}>
+            COACH
+          </button>
+          <button type="button" className="voltra-nav-link" onClick={() => onJumpSection('how-it-works')}>
+            HOW IT WORKS
+          </button>
+          <button type="button" className="voltra-nav-link" style={{ color: 'var(--volt)' }} onClick={onLaunchTracker}>
+            OPEN LIVE TRACKER →
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,298 @@
+import React, { useState } from 'react';
+import { CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
+import { VoltBolt } from './ui/VoltVisuals';
+import { supabase } from '../lib/supabase';
+
+const inputStyle = {
+  background: '#090b09',
+  border: '1px solid var(--border-strong)',
+  borderRadius: 6,
+  padding: '11px 13px',
+  color: 'var(--text-primary)',
+  fontSize: 14,
+  width: '100%',
+  boxSizing: 'border-box',
+};
+
+export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
+  const [mode, setMode] = useState('signup'); // 'signup' | 'login'
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+
+    if (!supabase) {
+      setErrorMsg('Supabase is not configured. Please check your environment variables.');
+      return;
+    }
+
+    setSubmitting(true);
+
+    if (mode === 'signup') {
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          data: {
+            full_name: trimmedName,
+            phone: trimmedPhone || null,
+          },
+        },
+      });
+
+      if (error) {
+        setSubmitting(false);
+        setErrorMsg(error.message);
+        return;
+      }
+
+      const { error: insertError } = await supabase.from('athlete_signups').insert([
+        {
+          user_id: data?.user?.id || null,
+          full_name: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone || null,
+          source: 'welcome_signup',
+        },
+      ]);
+
+      if (insertError) {
+        // Non-fatal if auth user was created; still log for debugging
+        console.warn('athlete_signups insert warning:', insertError.message);
+      }
+
+      try {
+        localStorage.setItem('fit365_athlete_email', trimmedEmail);
+      } catch {
+        // Ignore storage errors
+      }
+
+      setSubmitting(false);
+
+      if (data?.session) {
+        onAuthenticated(data.session);
+      } else {
+        setPendingConfirmEmail(trimmedEmail);
+      }
+      return;
+    }
+
+    // Log in mode
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password,
+    });
+
+    if (error) {
+      setSubmitting(false);
+      setErrorMsg(error.message);
+      return;
+    }
+
+    try {
+      localStorage.setItem('fit365_athlete_email', trimmedEmail);
+    } catch {
+      // Ignore storage errors
+    }
+
+    setSubmitting(false);
+    if (data?.session) {
+      onAuthenticated(data.session);
+    }
+  };
+
+  return (
+    <div
+      className="bg-grid-pattern"
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '32px 16px',
+        position: 'relative',
+      }}
+    >
+      <div
+        className="hud-card"
+        style={{
+          width: '100%',
+          maxWidth: 480,
+          padding: '32px 28px',
+          border: '1px solid rgba(204, 255, 0, 0.25)',
+          boxShadow: '0 24px 70px rgba(0, 0, 0, 0.65)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+          <span className="hud-badge">
+            <VoltBolt size={12} />
+            FIT365 OS 3.1 // FREE FOR ALL
+          </span>
+          <span className="font-mono" style={{ fontSize: 10, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <ShieldCheck size={12} color="var(--volt)" />
+            CLOUD SYNC
+          </span>
+        </div>
+
+        {pendingConfirmEmail ? (
+          <div style={{ textAlign: 'center', padding: '12px 0' }}>
+            <CheckCircle2 size={44} color="var(--volt)" style={{ marginBottom: 12 }} />
+            <h1 className="font-display" style={{ fontSize: 32, fontWeight: 800, margin: '0 0 10px' }}>
+              ACCOUNT CREATED
+            </h1>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 22px', lineHeight: 1.55 }}>
+              We sent a confirmation link to <strong>{pendingConfirmEmail}</strong>. Confirm your email to sync across devices, or enter Fit365 now.
+            </p>
+            <button
+              type="button"
+              className="btn-volt"
+              style={{ width: '100%' }}
+              onClick={onContinueGuest}
+            >
+              ENTER FIT365 NOW
+            </button>
+          </div>
+        ) : (
+          <>
+            <h1 className="font-display" style={{ fontSize: 36, fontWeight: 900, margin: '0 0 8px', lineHeight: 1.05 }}>
+              WELCOME TO <span style={{ color: 'var(--volt)' }}>FIT365</span>
+            </h1>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 20px', lineHeight: 1.5 }}>
+              Sign up or log in to save your workouts, recovery telemetry, and daily training progress.
+            </p>
+
+            {/* Sign Up / Log In Mode Tabs */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 6,
+                padding: 4,
+                borderRadius: 8,
+                background: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid var(--border-subtle)',
+                marginBottom: 18,
+              }}
+            >
+              <button
+                type="button"
+                className={`sim-btn ${mode === 'signup' ? 'active' : ''}`}
+                style={{ width: '100%', padding: '9px 12px', fontSize: 11.5 }}
+                onClick={() => {
+                  setMode('signup');
+                  setErrorMsg('');
+                }}
+              >
+                SIGN UP
+              </button>
+              <button
+                type="button"
+                className={`sim-btn ${mode === 'login' ? 'active' : ''}`}
+                style={{ width: '100%', padding: '9px 12px', fontSize: 11.5 }}
+                onClick={() => {
+                  setMode('login');
+                  setErrorMsg('');
+                }}
+              >
+                LOG IN
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+              {mode === 'signup' && (
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                  <span className="font-mono" style={{ color: 'var(--text-muted)' }}>ATHLETE NAME</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Alex Mercer"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    style={inputStyle}
+                  />
+                </label>
+              )}
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                <span className="font-mono" style={{ color: 'var(--text-muted)' }}>EMAIL ADDRESS</span>
+                <input
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={inputStyle}
+                />
+              </label>
+
+              {mode === 'signup' && (
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                  <span className="font-mono" style={{ color: 'var(--text-muted)' }}>PHONE NUMBER (OPTIONAL)</span>
+                  <input
+                    type="tel"
+                    placeholder="+1 (555) 000-0000"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    style={inputStyle}
+                  />
+                </label>
+              )}
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                <span className="font-mono" style={{ color: 'var(--text-muted)' }}>PASSWORD</span>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Minimum 6 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  style={inputStyle}
+                />
+              </label>
+
+              {errorMsg && (
+                <p style={{ fontSize: 12.5, color: '#ff6b6b', margin: 0 }}>
+                  {errorMsg}
+                </p>
+              )}
+
+              <button type="submit" className="btn-volt" style={{ width: '100%', marginTop: 4 }} disabled={submitting}>
+                {submitting
+                  ? mode === 'signup'
+                    ? 'CREATING ACCOUNT...'
+                    : 'LOGGING IN...'
+                  : mode === 'signup'
+                    ? 'SIGN UP & SAVE PROGRESS'
+                    : 'LOG IN & CONTINUE'}
+              </button>
+            </form>
+
+            <div style={{ marginTop: 16, textAlign: 'center', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 14 }}>
+              <button
+                type="button"
+                className="voltra-nav-link"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}
+                onClick={onContinueGuest}
+              >
+                <span>CONTINUE AS GUEST</span>
+                <ArrowRight size={12} />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
