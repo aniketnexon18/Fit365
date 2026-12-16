@@ -5,6 +5,7 @@ import {
   INITIAL_WORKOUT_LOG,
   TELEMETRY_MODES,
   WEARABLE_DEVICES,
+  ZERO_TELEMETRY,
 } from './data/sampleData';
 import Navbar from './components/Navbar';
 import HeroSection from './components/HeroSection';
@@ -26,6 +27,13 @@ function loadSavedState() {
   } catch {
     return null;
   }
+}
+
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
 }
 
 function createInitialSession(plan) {
@@ -63,6 +71,14 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [authSession, setAuthSession] = useState(null);
   const [authReady, setAuthReady] = useState(!supabase);
+  const [activeProfile, setActiveProfile] = useState(() => {
+    try {
+      const raw = localStorage.getItem('fit365_athlete_profile');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [welcomeDismissed, setWelcomeDismissed] = useState(() => {
     try {
       return sessionStorage.getItem('fit365_guest_mode') === '1';
@@ -80,12 +96,35 @@ export default function App() {
 
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
-      setAuthSession(data?.session || null);
+      const nextSession = data?.session || null;
+      setAuthSession(nextSession);
+      if (nextSession?.user) {
+        const nextProfile = {
+          name:
+            nextSession.user.user_metadata?.full_name ||
+            nextSession.user.email?.split('@')[0] ||
+            'Athlete',
+          email: nextSession.user.email,
+          userId: nextSession.user.id,
+        };
+        setActiveProfile(nextProfile);
+      }
       setAuthReady(true);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setAuthSession(nextSession || null);
+      if (nextSession?.user) {
+        const nextProfile = {
+          name:
+            nextSession.user.user_metadata?.full_name ||
+            nextSession.user.email?.split('@')[0] ||
+            'Athlete',
+          email: nextSession.user.email,
+          userId: nextSession.user.id,
+        };
+        setActiveProfile(nextProfile);
+      }
       setAuthReady(true);
     });
 
@@ -97,6 +136,12 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !authSession?.user?.id) return;
+    // Reset dashboard to 0 on sign-in, then load only this user's saved workouts
+    setTelemetry(ZERO_TELEMETRY);
+    setWorkouts([]);
+    setIsSwappedEasy(false);
+    setViewMode('app');
+
     supabase
       .from('workout_logs')
       .select('id, title, discipline, duration_min, avg_hr, max_hr, strain, distance_km, calories, notes, created_at')
@@ -119,6 +164,18 @@ export default function App() {
             notes: row.notes || '',
           }));
           setWorkouts(mapped);
+          const totalCalories = mapped.reduce((sum, w) => sum + (w.calories || 0), 0);
+          const totalMinutes = mapped.reduce((sum, w) => sum + (w.durationMin || 0), 0);
+          const latestHr = mapped[0]?.avgHr || 0;
+          const totalStrain = Number(mapped.reduce((sum, w) => sum + (w.strain || 0), 0).toFixed(1));
+          setTelemetry((prev) => ({
+            ...prev,
+            heartRate: latestHr,
+            caloriesBurned: totalCalories,
+            activeMinutes: totalMinutes,
+            dailyStrain: Math.min(21, totalStrain),
+            streakDays: mapped.length,
+          }));
         }
       });
   }, [authSession?.user?.id]);
@@ -311,11 +368,14 @@ export default function App() {
     }
     try {
       sessionStorage.removeItem('fit365_guest_mode');
+      localStorage.removeItem('fit365_athlete_profile');
+      localStorage.removeItem('fit365_athlete_email');
     } catch {
       // Ignore storage errors
     }
     setWelcomeDismissed(false);
     setAuthSession(null);
+    setActiveProfile(null);
     showToast('Signed out');
   };
 
@@ -323,12 +383,20 @@ export default function App() {
     return null;
   }
 
-  if (!authSession && !welcomeDismissed) {
+  const isSignedIn = Boolean(authSession || activeProfile);
+
+  if (!isSignedIn && !welcomeDismissed) {
     return (
       <WelcomeAuthPage
-        onAuthenticated={(newSession) => {
+        onAuthenticated={(newSession, profile) => {
+          setTelemetry(ZERO_TELEMETRY);
+          setWorkouts([]);
           setAuthSession(newSession);
-          showToast('Welcome to Fit365! Progress sync enabled.');
+          if (profile) {
+            setActiveProfile(profile);
+          }
+          setViewMode('app');
+          showToast(`Welcome, ${profile?.name || 'Athlete'}! Fresh dashboard ready.`);
         }}
         onContinueGuest={() => {
           try {
@@ -342,6 +410,14 @@ export default function App() {
     );
   }
 
+  const timeGreeting = getTimeGreeting();
+  const athleteName =
+    authSession?.user?.user_metadata?.full_name ||
+    activeProfile?.name ||
+    authSession?.user?.email?.split('@')[0] ||
+    activeProfile?.email?.split('@')[0] ||
+    'Athlete';
+
   return (
     <div>
       <Navbar
@@ -354,9 +430,40 @@ export default function App() {
         onOpenGetFit365={() => setGetFit365Open(true)}
         onOpenAuth={() => setWelcomeDismissed(false)}
         onSignOut={handleSignOut}
-        user={authSession?.user || null}
+        user={isSignedIn ? { email: activeProfile?.email || authSession?.user?.email, name: athleteName } : null}
         isSessionRunning={session.isRunning}
       />
+
+      {isSignedIn && (
+        <div
+          style={{
+            background: 'rgba(255, 255, 255, 0.85)',
+            borderBottom: '1px solid var(--border-subtle)',
+            padding: '10px 0',
+          }}
+        >
+          <div
+            className="container"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="hud-badge">WELCOME</span>
+              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+                Welcome, {timeGreeting}, {athleteName}
+              </span>
+            </div>
+            <span className="font-mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {workouts.length === 0 ? 'FRESH DASHBOARD · 0 LOGGED' : `${workouts.length} WORKOUT${workouts.length === 1 ? '' : 'S'} SYNCED`}
+            </span>
+          </div>
+        </div>
+      )}
 
       {viewMode === 'landing' ? (
         <main>
@@ -398,6 +505,8 @@ export default function App() {
         <TrackerApp
           activeTab={appTab}
           onChangeTab={setAppTab}
+          athleteName={isSignedIn ? athleteName : null}
+          timeGreeting={timeGreeting}
           telemetry={telemetry}
           setTelemetry={setTelemetry}
           prescription={activePrescription}
@@ -455,6 +564,11 @@ export default function App() {
         <GetFit365Modal
           onClose={() => setGetFit365Open(false)}
           onLaunchTracker={() => handleOpenAppTab('overview')}
+          onProfileSaved={(profile) => {
+            setTelemetry(ZERO_TELEMETRY);
+            setWorkouts([]);
+            setActiveProfile(profile);
+          }}
         />
       )}
 

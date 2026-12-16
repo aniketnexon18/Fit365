@@ -3,7 +3,7 @@
   padding-top: 48px;
   padding-bottom: 84px;
   overflow: hidden;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(17, 20, 17, 0.07);
 }
 
 .hero-ambient-glow {
@@ -49,10 +49,12 @@
 }
 
 .hero-headline-volt {
-  color: var(--volt);
+  color: var(--volt-ink);
+  background: var(--volt);
   font-style: italic;
   display: inline-block;
-  padding-right: 6px;
+  padding: 2px 12px 4px 8px;
+  border-radius: 8px;
 }
 
 .hero-subcopy {

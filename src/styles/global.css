@@ -16,7 +16,10 @@ html {
 body {
   margin: 0;
   font-family: var(--font-sans);
-  background-color: var(--bg-obsidian);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(212, 246, 57, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(190, 210, 150, 0.22) 0%, transparent 46%),
+    var(--bg-obsidian);
   color: var(--text-primary);
   line-height: 1.5;
   overflow-x: hidden;
@@ -45,7 +48,7 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #232923;
+  background: #c8cfc6;
   border-radius: 4px;
 }
 
@@ -102,15 +105,15 @@ a {
   gap: 8px;
   background: var(--volt);
   color: var(--text-dark);
-  border: none;
+  border: 1px solid rgba(17, 20, 17, 0.08);
+  border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 13px 22px;
   cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
   transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
   white-space: nowrap;
 }
@@ -126,9 +129,8 @@ a {
 }
 
 .btn-volt-sm {
-  padding: 9px 15px;
+  padding: 9px 16px;
   font-size: 11px;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
 }
 
 .btn-ghost {
@@ -136,25 +138,25 @@ a {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.78);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 13px 22px;
-  border-radius: 3px;
+  border-radius: 999px;
   cursor: pointer;
   transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
   white-space: nowrap;
 }
 
 .btn-ghost:hover {
-  border-color: var(--volt);
-  background: rgba(210, 255, 31, 0.06);
-  color: var(--volt);
+  border-color: var(--text-primary);
+  background: #ffffff;
+  color: var(--text-primary);
 }
 
 .btn-subtle {
@@ -184,32 +186,33 @@ a {
 
 /* HUD Card Surface */
 .hud-card {
-  background: linear-gradient(165deg, rgba(22, 26, 22, 0.94) 0%, rgba(12, 14, 12, 0.97) 100%);
+  background: #ffffff;
   border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
   position: relative;
   overflow: hidden;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .hud-card:hover {
-  border-color: rgba(210, 255, 31, 0.28);
+  border-color: rgba(128, 162, 12, 0.36);
 }
 
 .hud-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 4px;
+  padding: 4px 11px;
+  border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  background: rgba(210, 255, 31, 0.1);
-  color: var(--volt);
-  border: 1px solid rgba(210, 255, 31, 0.25);
+  background: var(--volt);
+  color: var(--text-dark);
+  border: 1px solid rgba(17, 20, 17, 0.08);
 }
 
 /* Live Pulse & ECG */
@@ -249,8 +252,8 @@ a {
 
 .bg-grid-pattern {
   background-image:
-    linear-gradient(rgba(210, 255, 31, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(210, 255, 31, 0.03) 1px, transparent 1px);
+    linear-gradient(rgba(17, 20, 17, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 20, 17, 0.04) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
@@ -274,7 +277,7 @@ a {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(4, 6, 4, 0.82);
+  background: rgba(17, 20, 17, 0.45);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -287,11 +290,11 @@ a {
   max-width: 520px;
   max-height: 90vh;
   overflow-y: auto;
-  background: #101310;
-  border: 1px solid var(--volt-border);
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   padding: 24px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.78);
+  box-shadow: 0 28px 70px rgba(17, 20, 17, 0.22);
 }
 
 input[type='range'].volt-range {
@@ -299,7 +302,7 @@ input[type='range'].volt-range {
   appearance: none;
   width: 100%;
   height: 6px;
-  background: #1f241f;
+  background: #e1e6dd;
   border-radius: 999px;
   outline: none;
 }

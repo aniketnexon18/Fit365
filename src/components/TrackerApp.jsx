@@ -39,6 +39,8 @@ const TABS = [
 export default function TrackerApp({
   activeTab,
   onChangeTab,
+  athleteName,
+  timeGreeting,
   telemetry,
   setTelemetry,
   prescription,
@@ -181,8 +183,9 @@ export default function TrackerApp({
         {/* Top Live Status Strip */}
         <div className="tracker-topbar">
           <div>
-            <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--volt)', letterSpacing: '0.14em' }}>
+            <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--volt-ink)', fontWeight: 700, letterSpacing: '0.14em' }}>
               FIT365 TRACKER // {activeTab.toUpperCase()}
+              {athleteName ? ` · WELCOME, ${timeGreeting?.toUpperCase()}, ${athleteName.toUpperCase()}` : ''}
             </div>
             <h1 className="font-display" style={{ fontSize: 32, fontWeight: 800, margin: '2px 0 0', textTransform: 'uppercase' }}>
               {activeTab === 'overview' && 'Daily Readiness & Live Telemetry'}
@@ -732,7 +735,7 @@ export default function TrackerApp({
                         maxWidth: '88%',
                         padding: '10px 13px',
                         borderRadius: 10,
-                        background: msg.sender === 'user' ? 'var(--volt)' : 'rgba(255,255,255,0.05)',
+                        background: msg.sender === 'user' ? 'var(--volt)' : '#f2f5ee',
                         color: msg.sender === 'user' ? 'var(--text-dark)' : 'var(--text-primary)',
                         fontSize: 13,
                         lineHeight: 1.5,
@@ -767,7 +770,7 @@ export default function TrackerApp({
                     placeholder="Ask Fit365 Coach..."
                     style={{
                       flex: 1,
-                      background: '#090b09',
+                      background: '#f5f7f2',
                       border: '1px solid var(--border-strong)',
                       borderRadius: 6,
                       padding: '10px 12px',

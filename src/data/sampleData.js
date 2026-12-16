@@ -1,3 +1,25 @@
+export const ZERO_TELEMETRY = {
+  osVersion: 'FIT365 OS 3.1 // LIVE FEED',
+  heartRate: 0,
+  zone: 'READY · NO DATA',
+  recovery: 0,
+  recoveryStatus: 'FRESH START',
+  recoveryTime: '00:00',
+  hrvDelta: '0ms',
+  hrvMs: 0,
+  restingHr: 0,
+  streakDays: 0,
+  streakPb: 'NEW',
+  streakTiles: Array(14).fill(false),
+  dailyStrain: 0,
+  strainTarget: '0.0–0.0',
+  sleepHours: 0,
+  sleepQuality: 0,
+  caloriesBurned: 0,
+  activeMinutes: 0,
+  weeklyGoalProgress: 0,
+};
+
 export const INITIAL_TELEMETRY = {
   osVersion: 'FIT365 OS 3.1 // LIVE FEED',
   heartRate: 162,

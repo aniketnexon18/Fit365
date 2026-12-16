@@ -4,14 +4,14 @@ import { VoltBolt } from './ui/VoltVisuals';
 import { supabase } from '../lib/supabase';
 
 const inputStyle = {
-  background: '#090b09',
+  background: '#f5f7f2',
   border: '1px solid var(--border-strong)',
-  borderRadius: 6,
+  borderRadius: 10,
   padding: '10px 12px',
   color: 'var(--text-primary)',
 };
 
-export function GetFit365Modal({ onClose, onLaunchTracker }) {
+export function GetFit365Modal({ onClose, onLaunchTracker, onProfileSaved }) {
   const [name, setName] = useState('Alex Mercer');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -44,10 +44,21 @@ export function GetFit365Modal({ onClose, onLaunchTracker }) {
       }
     }
 
+    const profile = {
+      name: name.trim(),
+      email: trimmedEmail,
+      userId: null,
+    };
+
     try {
       localStorage.setItem('fit365_athlete_email', trimmedEmail);
+      localStorage.setItem('fit365_athlete_profile', JSON.stringify(profile));
     } catch {
       // Ignore storage errors
+    }
+
+    if (onProfileSaved) {
+      onProfileSaved(profile);
     }
 
     setSubmitting(false);
@@ -236,13 +247,7 @@ export function LogWorkoutModal({ onClose, onSaveWorkout }) {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              style={{
-                background: '#090b09',
-                border: '1px solid var(--border-strong)',
-                borderRadius: 6,
-                padding: '10px 12px',
-                color: 'var(--text-primary)',
-              }}
+              style={inputStyle}
             />
           </label>
 
@@ -252,13 +257,7 @@ export function LogWorkoutModal({ onClose, onSaveWorkout }) {
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value)}
-                style={{
-                  background: '#090b09',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 6,
-                  padding: '10px 12px',
-                  color: 'var(--text-primary)',
-                }}
+                style={inputStyle}
               >
                 <option value="Run">Run</option>
                 <option value="Strength">Strength</option>
@@ -275,13 +274,7 @@ export function LogWorkoutModal({ onClose, onSaveWorkout }) {
                 max="360"
                 value={durationMin}
                 onChange={(e) => setDurationMin(e.target.value)}
-                style={{
-                  background: '#090b09',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 6,
-                  padding: '10px 12px',
-                  color: 'var(--text-primary)',
-                }}
+                style={inputStyle}
               />
             </label>
           </div>
@@ -295,13 +288,7 @@ export function LogWorkoutModal({ onClose, onSaveWorkout }) {
                 max="210"
                 value={avgHr}
                 onChange={(e) => setAvgHr(e.target.value)}
-                style={{
-                  background: '#090b09',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 6,
-                  padding: '10px 12px',
-                  color: 'var(--text-primary)',
-                }}
+                style={inputStyle}
               />
             </label>
 
@@ -313,13 +300,7 @@ export function LogWorkoutModal({ onClose, onSaveWorkout }) {
                 step="0.1"
                 value={distanceKm}
                 onChange={(e) => setDistanceKm(e.target.value)}
-                style={{
-                  background: '#090b09',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 6,
-                  padding: '10px 12px',
-                  color: 'var(--text-primary)',
-                }}
+                style={inputStyle}
               />
             </label>
           </div>

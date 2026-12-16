@@ -18,7 +18,10 @@
 }
 
 .section-title span {
-  color: var(--volt);
+  color: var(--volt-ink);
+  background: var(--volt);
+  padding: 0 8px;
+  border-radius: 6px;
 }
 
 .section-desc {
@@ -37,8 +40,9 @@
   gap: 14px;
   padding: 14px 18px;
   border-radius: var(--radius-md);
-  background: rgba(18, 22, 18, 0.9);
-  border: 1px solid rgba(210, 255, 31, 0.16);
+  background: #ffffff;
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-card);
   margin-bottom: 24px;
 }
 
@@ -49,15 +53,15 @@
 }
 
 .sim-btn {
-  padding: 7px 13px;
-  border-radius: 4px;
+  padding: 7px 14px;
+  border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.03);
+  background: #f4f6f1;
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   cursor: pointer;
   transition: all 0.16s ease;
 }
@@ -142,7 +146,7 @@
   font-family: var(--font-display);
   font-size: 40px;
   font-weight: 800;
-  color: var(--volt);
+  color: var(--volt-ink);
   line-height: 1;
   margin-bottom: 12px;
 }

@@ -4,9 +4,9 @@ import { VoltBolt } from './ui/VoltVisuals';
 import { supabase } from '../lib/supabase';
 
 const inputStyle = {
-  background: '#090b09',
+  background: '#f5f7f2',
   border: '1px solid var(--border-strong)',
-  borderRadius: 6,
+  borderRadius: 10,
   padding: '11px 13px',
   color: 'var(--text-primary)',
   fontSize: 14,
@@ -72,19 +72,21 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
         console.warn('athlete_signups insert warning:', insertError.message);
       }
 
+      const profile = {
+        name: trimmedName,
+        email: trimmedEmail,
+        userId: data?.user?.id || null,
+      };
+
       try {
         localStorage.setItem('fit365_athlete_email', trimmedEmail);
+        localStorage.setItem('fit365_athlete_profile', JSON.stringify(profile));
       } catch {
         // Ignore storage errors
       }
 
       setSubmitting(false);
-
-      if (data?.session) {
-        onAuthenticated(data.session);
-      } else {
-        setPendingConfirmEmail(trimmedEmail);
-      }
+      onAuthenticated(data?.session || null, profile);
       return;
     }
 
@@ -100,16 +102,26 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
       return;
     }
 
+    const resolvedName =
+      data?.user?.user_metadata?.full_name ||
+      trimmedEmail.split('@')[0] ||
+      'Athlete';
+
+    const profile = {
+      name: resolvedName,
+      email: trimmedEmail,
+      userId: data?.user?.id || null,
+    };
+
     try {
       localStorage.setItem('fit365_athlete_email', trimmedEmail);
+      localStorage.setItem('fit365_athlete_profile', JSON.stringify(profile));
     } catch {
       // Ignore storage errors
     }
 
     setSubmitting(false);
-    if (data?.session) {
-      onAuthenticated(data.session);
-    }
+    onAuthenticated(data?.session || null, profile);
   };
 
   return (
@@ -129,9 +141,9 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
         style={{
           width: '100%',
           maxWidth: 480,
-          padding: '32px 28px',
-          border: '1px solid rgba(204, 255, 0, 0.25)',
-          boxShadow: '0 24px 70px rgba(0, 0, 0, 0.65)',
+          padding: '34px 30px',
+          border: '1px solid var(--border-card)',
+          boxShadow: '0 24px 64px rgba(17, 24, 17, 0.1)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
@@ -165,11 +177,14 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
           </div>
         ) : (
           <>
-            <h1 className="font-display" style={{ fontSize: 36, fontWeight: 900, margin: '0 0 8px', lineHeight: 1.05 }}>
-              WELCOME TO <span style={{ color: 'var(--volt)' }}>FIT365</span>
+            <h1 className="font-display" style={{ fontSize: 38, fontWeight: 900, margin: '0 0 8px', lineHeight: 1.05 }}>
+              WELCOME TO{' '}
+              <span style={{ background: 'var(--volt)', color: 'var(--text-dark)', padding: '0 10px', borderRadius: 8 }}>
+                FIT365
+              </span>
             </h1>
-            <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 20px', lineHeight: 1.5 }}>
-              Sign up or log in to save your workouts, recovery telemetry, and daily training progress.
+            <p style={{ fontSize: 14.5, color: 'var(--text-secondary)', margin: '0 0 20px', lineHeight: 1.55 }}>
+              Hey there! Sign up or log in to start with a fresh personal fitness dashboard and save your progress every day.
             </p>
 
             {/* Sign Up / Log In Mode Tabs */}
@@ -179,8 +194,8 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
                 gridTemplateColumns: '1fr 1fr',
                 gap: 6,
                 padding: 4,
-                borderRadius: 8,
-                background: 'rgba(255, 255, 255, 0.04)',
+                borderRadius: 999,
+                background: '#f2f5ee',
                 border: '1px solid var(--border-subtle)',
                 marginBottom: 18,
               }}
@@ -279,7 +294,7 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
               </button>
             </form>
 
-            <div style={{ marginTop: 16, textAlign: 'center', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 14 }}>
+            <div style={{ marginTop: 16, textAlign: 'center', borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}>
               <button
                 type="button"
                 className="voltra-nav-link"
@@ -289,6 +304,9 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
                 <span>CONTINUE AS GUEST</span>
                 <ArrowRight size={12} />
               </button>
+              <p className="font-mono" style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '10px 0 0' }}>
+                Developed in India
+              </p>
             </div>
           </>
         )}

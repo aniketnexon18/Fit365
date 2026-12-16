@@ -1,36 +1,37 @@
 :root {
-  /* Core Obsidian & Carbon Surfaces */
-  --bg-obsidian: #070807;
-  --bg-carbon: #0b0d0b;
-  --bg-panel: #111411;
-  --bg-panel-elevated: #161b16;
-  --bg-panel-hover: #1c221c;
-  --bg-glass: rgba(13, 16, 13, 0.86);
+  /* Light Athletic Daylight & White Card Surfaces */
+  --bg-obsidian: #eef1ea;
+  --bg-carbon: #f7f8f5;
+  --bg-panel: #ffffff;
+  --bg-panel-elevated: #ffffff;
+  --bg-panel-hover: #f9faf7;
+  --bg-glass: rgba(255, 255, 255, 0.86);
 
-  /* Brand & Volt Lime Accent */
-  --volt: #d2ff1f;
-  --volt-bright: #ddff55;
-  --volt-dim: #9ec412;
-  --volt-soft: rgba(210, 255, 31, 0.11);
-  --volt-border: rgba(210, 255, 31, 0.28);
-  --volt-glow: rgba(210, 255, 31, 0.15);
+  /* Brand & Volt Lime Accent (Stride-inspired) */
+  --volt: #d4f639;
+  --volt-bright: #dff95c;
+  --volt-dim: #557200;
+  --volt-ink: #476000;
+  --volt-soft: rgba(212, 246, 57, 0.24);
+  --volt-border: rgba(128, 162, 12, 0.32);
+  --volt-glow: rgba(212, 246, 57, 0.34);
 
   /* Semantic Telemetry Colors */
-  --status-primed: #d2ff1f;
-  --status-moderate: #f5b731;
-  --status-strain: #ff5d47;
-  --status-sleep: #52d1ff;
+  --status-primed: #557200;
+  --status-moderate: #c47f00;
+  --status-strain: #d93829;
+  --status-sleep: #0c7fb8;
 
   /* Typography Colors */
-  --text-primary: #f5f7f3;
-  --text-secondary: #a1aba0;
-  --text-muted: #677266;
-  --text-dark: #090b08;
+  --text-primary: #111411;
+  --text-secondary: #525b52;
+  --text-muted: #788278;
+  --text-dark: #111411;
 
   /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-card: rgba(210, 255, 31, 0.14);
-  --border-strong: rgba(255, 255, 255, 0.17);
+  --border-subtle: rgba(17, 20, 17, 0.08);
+  --border-card: rgba(17, 20, 17, 0.09);
+  --border-strong: rgba(17, 20, 17, 0.16);
 
   /* Font Stacks */
   --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
@@ -38,14 +39,14 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Radii & Layout */
-  --radius-sm: 6px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
   --container-max: 1240px;
   --nav-height: 72px;
 
   /* Shadows */
-  --shadow-card: 0 22px 54px rgba(0, 0, 0, 0.58);
-  --shadow-volt: 0 10px 30px rgba(210, 255, 31, 0.22);
+  --shadow-card: 0 12px 34px rgba(17, 24, 17, 0.06);
+  --shadow-volt: 0 10px 26px rgba(168, 204, 20, 0.28);
 }

@@ -5,9 +5,9 @@ export default function Footer({ onLaunchTracker, onJumpSection }) {
   return (
     <footer
       style={{
-        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+        borderTop: '1px solid var(--border-subtle)',
         paddingBlock: 40,
-        background: '#050605',
+        background: '#ffffff',
       }}
     >
       <div
@@ -28,6 +28,9 @@ export default function Footer({ onLaunchTracker, onJumpSection }) {
           <p className="font-mono" style={{ fontSize: 11, color: 'var(--text-muted)', margin: '6px 0 0' }}>
             FIT365 OS 3.1 // EVERY REP. EVERY BEAT. ACCOUNTED FOR.
           </p>
+          <p className="font-mono" style={{ fontSize: 11, color: 'var(--volt-ink)', fontWeight: 600, margin: '6px 0 0' }}>
+            Developed in India
+          </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
@@ -40,7 +43,7 @@ export default function Footer({ onLaunchTracker, onJumpSection }) {
           <button type="button" className="voltra-nav-link" onClick={() => onJumpSection('how-it-works')}>
             HOW IT WORKS
           </button>
-          <button type="button" className="voltra-nav-link" style={{ color: 'var(--volt)' }} onClick={onLaunchTracker}>
+          <button type="button" className="voltra-nav-link" style={{ color: 'var(--volt-ink)', fontWeight: 700 }} onClick={onLaunchTracker}>
             OPEN LIVE TRACKER →
           </button>
         </div>
