@@ -1,0 +1,291 @@
+.stride-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #dde4d5 0%, #eef1ea 38%, #f4f6f1 100%);
+  color: #111411;
+  font-family: var(--font-sans);
+}
+
+.stride-shell {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 18px 20px 36px;
+}
+
+.stride-welcome-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(17, 20, 17, 0.08);
+  border-radius: 16px;
+  padding: 10px 18px;
+  margin-bottom: 14px;
+}
+
+.stride-hero-frame {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 52% 28%, rgba(255, 250, 230, 0.55) 0%, transparent 45%),
+    linear-gradient(180deg, #98a9ad 0%, #b5bfb8 42%, #c9c3a7 74%, #9da089 100%);
+  box-shadow: 0 24px 60px rgba(17, 24, 17, 0.14);
+  padding: 20px 24px 24px;
+  color: #ffffff;
+}
+
+.stride-hero-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(18, 26, 28, 0.16) 0%, rgba(18, 26, 28, 0.08) 55%, rgba(24, 28, 20, 0.25) 100%);
+  pointer-events: none;
+}
+
+.stride-hero-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* Top Glass Navbar inside Hero */
+.stride-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 26px;
+}
+
+.stride-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+.stride-pill-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stride-pill-tab {
+  border: none;
+  border-radius: 999px;
+  padding: 8px 15px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  transition: all 0.18s ease;
+}
+
+.stride-pill-tab:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.stride-pill-tab.active {
+  background: #ffffff;
+  color: #111411;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.stride-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stride-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.stride-icon-btn.light {
+  background: #ffffff;
+  color: #111411;
+}
+
+/* Middle Hero Row */
+.stride-hero-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(260px, 320px);
+  gap: 24px;
+  align-items: end;
+  margin-bottom: 22px;
+}
+
+.stride-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 22px;
+}
+
+.stride-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 12px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.stride-big-distance {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.stride-big-distance strong {
+  font-size: clamp(38px, 5vw, 54px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.stride-big-distance span {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.stride-mode-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stride-mode-pill {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.stride-mode-pill.active {
+  background: #ffffff;
+  color: #111411;
+}
+
+/* Live Tracking Glass Card */
+.stride-live-card {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 20px;
+  padding: 16px 18px;
+  color: #ffffff;
+}
+
+.stride-tempo-pill {
+  background: #d4f639;
+  color: #111411;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+/* Bottom Bento Grid */
+.stride-bento-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr 1fr 1.15fr;
+  gap: 14px;
+}
+
+.stride-card {
+  background: #ffffff;
+  color: #111411;
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 10px 28px rgba(17, 24, 17, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 160px;
+}
+
+.stride-card-tall {
+  grid-row: span 2;
+}
+
+.stride-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #525b52;
+  font-weight: 500;
+}
+
+.stride-card-num {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: #111411;
+}
+
+.stride-sub-stack {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  grid-column: span 2;
+}
+
+@media (max-width: 1060px) {
+  .stride-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stride-card-tall {
+    grid-row: auto;
+  }
+  .stride-sub-stack {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 720px) {
+  .stride-hero-main {
+    grid-template-columns: 1fr;
+  }
+  .stride-bento-grid {
+    grid-template-columns: 1fr;
+  }
+  .stride-sub-stack {
+    grid-template-columns: 1fr;
+    grid-column: span 1;
+  }
+}

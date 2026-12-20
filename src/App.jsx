@@ -13,6 +13,7 @@ import WidgetsShowcase from './components/WidgetsShowcase';
 import CoachSection from './components/CoachSection';
 import HowItWorksSection from './components/HowItWorksSection';
 import TrackerApp from './components/TrackerApp';
+import StrideDashboard from './components/StrideDashboard';
 import Footer from './components/Footer';
 import WelcomeAuthPage from './components/WelcomeAuthPage';
 import { GetFit365Modal, LogWorkoutModal } from './components/VoltraModals';
@@ -55,7 +56,13 @@ function createInitialSession(plan) {
 export default function App() {
   const saved = loadSavedState();
 
-  const [viewMode, setViewMode] = useState('landing'); // 'landing' | 'app'
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      return localStorage.getItem('fit365_athlete_profile') ? 'app' : 'landing';
+    } catch {
+      return 'landing';
+    }
+  }); // 'landing' | 'app'
   const [appTab, setAppTab] = useState('overview');
   const [telemetry, setTelemetry] = useState(saved?.telemetry || INITIAL_TELEMETRY);
   const [workouts, setWorkouts] = useState(saved?.workouts || INITIAL_WORKOUT_LOG);
@@ -420,144 +427,161 @@ export default function App() {
 
   return (
     <div>
-      <Navbar
-        viewMode={viewMode}
-        onSwitchView={(mode) => {
-          setViewMode(mode);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onNavigateSection={navigateSection}
-        onOpenGetFit365={() => setGetFit365Open(true)}
-        onOpenAuth={() => setWelcomeDismissed(false)}
-        onSignOut={handleSignOut}
-        user={isSignedIn ? { email: activeProfile?.email || authSession?.user?.email, name: athleteName } : null}
-        isSessionRunning={session.isRunning}
-      />
-
-      {isSignedIn && (
-        <div
-          style={{
-            background: 'rgba(255, 255, 255, 0.85)',
-            borderBottom: '1px solid var(--border-subtle)',
-            padding: '10px 0',
-          }}
-        >
-          <div
-            className="container"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 10,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="hud-badge">WELCOME</span>
-              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-                Welcome, {timeGreeting}, {athleteName}
-              </span>
-            </div>
-            <span className="font-mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {workouts.length === 0 ? 'FRESH DASHBOARD · 0 LOGGED' : `${workouts.length} WORKOUT${workouts.length === 1 ? '' : 'S'} SYNCED`}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {viewMode === 'landing' ? (
-        <main>
-          <HeroSection
-            telemetry={telemetry}
-            prescription={activePrescription}
-            isSwappedEasy={isSwappedEasy}
-            onStartTrainingFree={() => handleOpenAppTab('overview')}
-            onSeeSystem={() => navigateSection('widgets')}
-            onStartSession={handleStartSession}
-            onSwapEasy={handleSwapEasy}
-            onCycleHr={handleCycleHr}
-            onToggleStreakTile={handleToggleStreakTile}
-          />
-
-          <WidgetsShowcase
-            telemetry={telemetry}
-            onSelectTelemetryMode={(mode) => {
-              setTelemetry((prev) => ({ ...prev, heartRate: mode.bpm, zone: mode.zone }));
-              showToast(`Telemetry simulated: ${mode.bpm} BPM (${mode.label})`);
-            }}
-            onToggleStreakTile={handleToggleStreakTile}
-            onOpenAppTab={handleOpenAppTab}
-          />
-
-          <CoachSection onLaunchSession={handleStartSession} />
-
-          <HowItWorksSection
-            wearables={wearables}
-            onToggleWearable={handleToggleWearable}
-          />
-
-          <Footer
-            onLaunchTracker={() => handleOpenAppTab('overview')}
-            onJumpSection={navigateSection}
-          />
-        </main>
-      ) : (
-        <TrackerApp
-          activeTab={appTab}
-          onChangeTab={setAppTab}
-          athleteName={isSignedIn ? athleteName : null}
+      {viewMode === 'app' && isSignedIn ? (
+        <StrideDashboard
+          athleteName={athleteName}
           timeGreeting={timeGreeting}
           telemetry={telemetry}
-          setTelemetry={setTelemetry}
-          prescription={activePrescription}
-          isSwappedEasy={isSwappedEasy}
-          onSwapEasy={handleSwapEasy}
+          workouts={workouts}
           session={session}
           onToggleSession={(running) => setSession((s) => ({ ...s, isRunning: running }))}
-          onSelectSessionPlan={(plan) => {
-            setSession(createInitialSession(plan));
-            showToast(`Loaded protocol: ${plan.title}`);
-          }}
-          onSkipInterval={() =>
-            setSession((s) => {
-              const nextIdx = Math.min(s.intervals.length - 1, s.intervalIndex + 1);
-              return {
-                ...s,
-                intervalIndex: nextIdx,
-                intervalElapsedSec: 0,
-                liveBpm: s.intervals[nextIdx]?.targetHr || s.liveBpm,
-              };
-            })
-          }
-          onAddLap={() => {
-            setSession((s) => ({
-              ...s,
-              laps: [
-                { num: s.laps.length + 1, elapsedSec: s.elapsedSec, bpm: s.liveBpm },
-                ...s.laps,
-              ],
-            }));
-            showToast('Lap split captured');
-          }}
           onCompleteSession={handleCompleteSession}
-          onResetSession={() => setSession(createInitialSession(activePrescription))}
-          workouts={workouts}
           onOpenLogModal={() => setLogModalOpen(true)}
-          onDeleteWorkout={(id) => {
-            setWorkouts((prev) => prev.filter((w) => w.id !== id));
-            showToast('Workout removed');
-          }}
-          onResetDemo={() => {
-            setTelemetry(INITIAL_TELEMETRY);
-            setWorkouts(INITIAL_WORKOUT_LOG);
-            setWearables(WEARABLE_DEVICES);
-            setIsSwappedEasy(false);
-            showToast('FIT365 sample data restored');
-          }}
-          wearables={wearables}
-          onToggleWearable={handleToggleWearable}
-          onToggleStreakTile={handleToggleStreakTile}
+          onSignOut={handleSignOut}
+          onOpenOverview={() => setViewMode('landing')}
         />
+      ) : (
+        <>
+          <Navbar
+            viewMode={viewMode}
+            onSwitchView={(mode) => {
+              setViewMode(mode);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigateSection={navigateSection}
+            onOpenGetFit365={() => setGetFit365Open(true)}
+            onOpenAuth={() => setWelcomeDismissed(false)}
+            onSignOut={handleSignOut}
+            user={isSignedIn ? { email: activeProfile?.email || authSession?.user?.email, name: athleteName } : null}
+            isSessionRunning={session.isRunning}
+          />
+
+          {isSignedIn && (
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.85)',
+                borderBottom: '1px solid var(--border-subtle)',
+                padding: '10px 0',
+              }}
+            >
+              <div
+                className="container"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span className="hud-badge">WELCOME</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Welcome, {timeGreeting}, {athleteName}
+                  </span>
+                </div>
+                <span className="font-mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  {workouts.length === 0 ? 'FRESH DASHBOARD · 0 LOGGED' : `${workouts.length} WORKOUT${workouts.length === 1 ? '' : 'S'} SYNCED`}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {viewMode === 'landing' ? (
+            <main>
+              <HeroSection
+                telemetry={telemetry}
+                prescription={activePrescription}
+                isSwappedEasy={isSwappedEasy}
+                onStartTrainingFree={() => handleOpenAppTab('overview')}
+                onSeeSystem={() => navigateSection('widgets')}
+                onStartSession={handleStartSession}
+                onSwapEasy={handleSwapEasy}
+                onCycleHr={handleCycleHr}
+                onToggleStreakTile={handleToggleStreakTile}
+              />
+
+              <WidgetsShowcase
+                telemetry={telemetry}
+                onSelectTelemetryMode={(mode) => {
+                  setTelemetry((prev) => ({ ...prev, heartRate: mode.bpm, zone: mode.zone }));
+                  showToast(`Telemetry simulated: ${mode.bpm} BPM (${mode.label})`);
+                }}
+                onToggleStreakTile={handleToggleStreakTile}
+                onOpenAppTab={handleOpenAppTab}
+              />
+
+              <CoachSection onLaunchSession={handleStartSession} />
+
+              <HowItWorksSection
+                wearables={wearables}
+                onToggleWearable={handleToggleWearable}
+              />
+
+              <Footer
+                onLaunchTracker={() => handleOpenAppTab('overview')}
+                onJumpSection={navigateSection}
+              />
+            </main>
+          ) : (
+            <TrackerApp
+              activeTab={appTab}
+              onChangeTab={setAppTab}
+              athleteName={isSignedIn ? athleteName : null}
+              timeGreeting={timeGreeting}
+              telemetry={telemetry}
+              setTelemetry={setTelemetry}
+              prescription={activePrescription}
+              isSwappedEasy={isSwappedEasy}
+              onSwapEasy={handleSwapEasy}
+              session={session}
+              onToggleSession={(running) => setSession((s) => ({ ...s, isRunning: running }))}
+              onSelectSessionPlan={(plan) => {
+                setSession(createInitialSession(plan));
+                showToast(`Loaded protocol: ${plan.title}`);
+              }}
+              onSkipInterval={() =>
+                setSession((s) => {
+                  const nextIdx = Math.min(s.intervals.length - 1, s.intervalIndex + 1);
+                  return {
+                    ...s,
+                    intervalIndex: nextIdx,
+                    intervalElapsedSec: 0,
+                    liveBpm: s.intervals[nextIdx]?.targetHr || s.liveBpm,
+                  };
+                })
+              }
+              onAddLap={() => {
+                setSession((s) => ({
+                  ...s,
+                  laps: [
+                    { num: s.laps.length + 1, elapsedSec: s.elapsedSec, bpm: s.liveBpm },
+                    ...s.laps,
+                  ],
+                }));
+                showToast('Lap split captured');
+              }}
+              onCompleteSession={handleCompleteSession}
+              onResetSession={() => setSession(createInitialSession(activePrescription))}
+              workouts={workouts}
+              onOpenLogModal={() => setLogModalOpen(true)}
+              onDeleteWorkout={(id) => {
+                setWorkouts((prev) => prev.filter((w) => w.id !== id));
+                showToast('Workout removed');
+              }}
+              onResetDemo={() => {
+                setTelemetry(INITIAL_TELEMETRY);
+                setWorkouts(INITIAL_WORKOUT_LOG);
+                setWearables(WEARABLE_DEVICES);
+                setIsSwappedEasy(false);
+                showToast('FIT365 sample data restored');
+              }}
+              wearables={wearables}
+              onToggleWearable={handleToggleWearable}
+              onToggleStreakTile={handleToggleStreakTile}
+            />
+          )}
+        </>
       )}
 
       {getFit365Open && (
