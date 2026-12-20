@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, ArrowRight, Download } from 'lucide-react';
 import { VoltBolt } from './ui/VoltVisuals';
 import { supabase } from '../lib/supabase';
 
@@ -14,7 +14,7 @@ const inputStyle = {
   boxSizing: 'border-box',
 };
 
-export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
+export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDownloadApp, isAppInstalled }) {
   const [mode, setMode] = useState('signup'); // 'signup' | 'login'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -296,15 +296,28 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
             </form>
 
             <div style={{ marginTop: 16, textAlign: 'center', borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}>
-              <button
-                type="button"
-                className="voltra-nav-link"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}
-                onClick={onContinueGuest}
-              >
-                <span>CONTINUE AS GUEST</span>
-                <ArrowRight size={12} />
-              </button>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+                {!isAppInstalled && onDownloadApp && (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ padding: '7px 14px', fontSize: 11 }}
+                    onClick={onDownloadApp}
+                  >
+                    <Download size={13} />
+                    DOWNLOAD APP
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="voltra-nav-link"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}
+                  onClick={onContinueGuest}
+                >
+                  <span>CONTINUE AS GUEST</span>
+                  <ArrowRight size={12} />
+                </button>
+              </div>
               <p className="font-mono" style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '10px 0 0' }}>
                 Developed in India
               </p>

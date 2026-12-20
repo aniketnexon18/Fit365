@@ -16,8 +16,9 @@ import TrackerApp from './components/TrackerApp';
 import StrideDashboard from './components/StrideDashboard';
 import Footer from './components/Footer';
 import WelcomeAuthPage from './components/WelcomeAuthPage';
-import { GetFit365Modal, LogWorkoutModal } from './components/VoltraModals';
+import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
+import { useInstallApp } from './hooks/useInstallApp';
 
 const STORAGE_KEY = 'fit365_os_state_v1';
 
@@ -94,6 +95,7 @@ export default function App() {
     }
   });
 
+  const { isInstalled, showGuideModal, setShowGuideModal, triggerInstall } = useInstallApp();
   const showToast = (msg) => setToast(msg);
 
   // Sync Supabase Auth session & load saved workouts for signed-in users
@@ -117,6 +119,11 @@ export default function App() {
             userId: nextSession.user.id,
           };
           setActiveProfile(nextProfile);
+          try {
+            localStorage.setItem('fit365_athlete_profile', JSON.stringify(nextProfile));
+          } catch {
+            // Ignore storage errors
+          }
           setViewMode('app');
         }
         setAuthReady(true);
@@ -137,10 +144,17 @@ export default function App() {
           userId: nextSession.user.id,
         };
         setActiveProfile(nextProfile);
+        try {
+          localStorage.setItem('fit365_athlete_profile', JSON.stringify(nextProfile));
+        } catch {
+          // Ignore storage errors
+        }
         if (event === 'SIGNED_IN') {
           setViewMode('app');
           setWelcomeDismissed(true);
         }
+      } else if (event === 'SIGNED_OUT') {
+        setActiveProfile(null);
       }
       setAuthReady(true);
     });
@@ -404,28 +418,33 @@ export default function App() {
 
   if (!isSignedIn && !welcomeDismissed) {
     return (
-      <WelcomeAuthPage
-        onAuthenticated={(newSession, profile) => {
-          setTelemetry(ZERO_TELEMETRY);
-          setWorkouts([]);
-          setAuthSession(newSession);
-          if (profile) {
-            setActiveProfile(profile);
-          }
-          setWelcomeDismissed(true);
-          setViewMode('app');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          showToast(`Welcome, ${profile?.name || 'Athlete'}! Fresh dashboard ready.`);
-        }}
-        onContinueGuest={() => {
-          try {
-            sessionStorage.setItem('fit365_guest_mode', '1');
-          } catch {
-            // Ignore storage errors
-          }
-          setWelcomeDismissed(true);
-        }}
-      />
+      <>
+        <WelcomeAuthPage
+          onAuthenticated={(newSession, profile) => {
+            setTelemetry(ZERO_TELEMETRY);
+            setWorkouts([]);
+            setAuthSession(newSession);
+            if (profile) {
+              setActiveProfile(profile);
+            }
+            setWelcomeDismissed(true);
+            setViewMode('app');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Welcome, ${profile?.name || 'Athlete'}! Fresh dashboard ready.`);
+          }}
+          onContinueGuest={() => {
+            try {
+              sessionStorage.setItem('fit365_guest_mode', '1');
+            } catch {
+              // Ignore storage errors
+            }
+            setWelcomeDismissed(true);
+          }}
+          onDownloadApp={triggerInstall}
+          isAppInstalled={isInstalled}
+        />
+        {showGuideModal && <InstallAppModal onClose={() => setShowGuideModal(false)} />}
+      </>
     );
   }
 
@@ -449,6 +468,8 @@ export default function App() {
           onToggleSession={(running) => setSession((s) => ({ ...s, isRunning: running }))}
           onCompleteSession={handleCompleteSession}
           onOpenLogModal={() => setLogModalOpen(true)}
+          onDownloadApp={triggerInstall}
+          isAppInstalled={isInstalled}
           onSignOut={handleSignOut}
           onOpenOverview={() => setViewMode('landing')}
         />
@@ -462,6 +483,8 @@ export default function App() {
             }}
             onNavigateSection={navigateSection}
             onOpenGetFit365={() => setGetFit365Open(true)}
+            onDownloadApp={triggerInstall}
+            isAppInstalled={isInstalled}
             onOpenAuth={() => setWelcomeDismissed(false)}
             onSignOut={handleSignOut}
             user={isSignedIn ? { email: activeProfile?.email || authSession?.user?.email, name: athleteName } : null}
@@ -622,6 +645,8 @@ export default function App() {
           }}
         />
       )}
+
+      {showGuideModal && <InstallAppModal onClose={() => setShowGuideModal(false)} />}
 
       {toast && (
         <div

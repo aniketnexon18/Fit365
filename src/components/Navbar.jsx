@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, X, Activity } from 'lucide-react';
+import { Menu, X, Activity, Download } from 'lucide-react';
 import { VoltBolt } from './ui/VoltVisuals';
 import './Navbar.css';
 
@@ -14,6 +14,8 @@ export default function Navbar({
   onSwitchView,
   onNavigateSection,
   onOpenGetFit365,
+  onDownloadApp,
+  isAppInstalled,
   onOpenAuth,
   onSignOut,
   user,
@@ -92,6 +94,17 @@ export default function Navbar({
               </button>
             )}
 
+            {!isAppInstalled && onDownloadApp && (
+              <button
+                type="button"
+                className="btn-ghost btn-volt-sm nav-desktop-only"
+                onClick={onDownloadApp}
+              >
+                <Download size={13} />
+                DOWNLOAD APP
+              </button>
+            )}
+
             <button
               type="button"
               className="btn-volt btn-volt-sm nav-desktop-only"
@@ -137,6 +150,19 @@ export default function Navbar({
           >
             GET FIT365
           </button>
+          {!isAppInstalled && onDownloadApp && (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                setMenuOpen(false);
+                onDownloadApp();
+              }}
+            >
+              <Download size={14} />
+              APP
+            </button>
+          )}
         </div>
       </div>
     </>

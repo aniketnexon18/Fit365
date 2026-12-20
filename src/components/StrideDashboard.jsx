@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Bell,
   Clock,
+  Download,
   Flame,
   Footprints,
   Heart,
@@ -36,6 +37,8 @@ export default function StrideDashboard({
   onToggleSession,
   onCompleteSession,
   onOpenLogModal,
+  onDownloadApp,
+  isAppInstalled,
   onSignOut,
   onOpenOverview,
 }) {
@@ -175,6 +178,29 @@ export default function StrideDashboard({
               <Plus size={13} />
               Log Workout
             </button>
+
+            {!isAppInstalled && onDownloadApp && (
+              <button
+                type="button"
+                onClick={onDownloadApp}
+                style={{
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '8px 14px',
+                  background: '#111411',
+                  color: '#d4f639',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Download size={13} />
+                Download App
+              </button>
+            )}
 
             <button
               type="button"

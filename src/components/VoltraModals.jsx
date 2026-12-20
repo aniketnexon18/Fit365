@@ -330,3 +330,55 @@ export function LogWorkoutModal({ onClose, onSaveWorkout }) {
     </div>
   );
 }
+
+export function InstallAppModal({ onClose }) {
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Download Fit365 App">
+      <div className="modal-panel">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <span className="hud-badge">
+            <VoltBolt size={12} />
+            INSTALL FIT365 APP
+          </span>
+          <button type="button" className="btn-subtle" onClick={onClose} aria-label="Close modal">
+            <X size={16} />
+          </button>
+        </div>
+
+        <h2 className="font-display" style={{ fontSize: 30, fontWeight: 800, margin: '0 0 8px' }}>
+          USE FIT365 LIKE A NATIVE APP
+        </h2>
+        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 16px', lineHeight: 1.55 }}>
+          Install Fit365 on your phone or computer for instant one-tap launch and full-screen tracking:
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#f5f7f2', border: '1px solid var(--border-subtle)' }}>
+            <strong>Android / Chrome / Edge</strong>
+            <div style={{ color: 'var(--text-secondary)', marginTop: 3 }}>
+              Open the browser menu (⋮) and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+            </div>
+          </div>
+
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#f5f7f2', border: '1px solid var(--border-subtle)' }}>
+            <strong>iPhone / iPad (Safari)</strong>
+            <div style={{ color: 'var(--text-secondary)', marginTop: 3 }}>
+              Tap the <strong>Share</strong> button at the bottom, then choose <strong>Add to Home Screen</strong>.
+            </div>
+          </div>
+
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: '#f5f7f2', border: '1px solid var(--border-subtle)' }}>
+            <strong>Windows / Mac Desktop</strong>
+            <div style={{ color: 'var(--text-secondary)', marginTop: 3 }}>
+              Click the <strong>Install</strong> icon on the right side of your browser address bar.
+            </div>
+          </div>
+        </div>
+
+        <button type="button" className="btn-volt" style={{ width: '100%', marginTop: 18 }} onClick={onClose}>
+          GOT IT
+        </button>
+      </div>
+    </div>
+  );
+}

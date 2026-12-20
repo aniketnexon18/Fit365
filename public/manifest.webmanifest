@@ -1,0 +1,17 @@
+{
+  "name": "Fit365 — Personal Fitness Tracker",
+  "short_name": "Fit365",
+  "description": "Track your daily fitness, workouts, recovery, and performance with Fit365.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef1ea",
+  "theme_color": "#d4f639",
+  "icons": [
+    {
+      "src": "/fit365-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
