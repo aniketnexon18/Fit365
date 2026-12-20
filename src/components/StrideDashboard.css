@@ -278,6 +278,23 @@
 }
 
 @media (max-width: 720px) {
+  .stride-shell {
+    padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .stride-hero-frame {
+    border-radius: 20px;
+    padding: 16px 14px 18px;
+  }
+  .stride-pill-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .stride-pill-tab {
+    flex-shrink: 0;
+  }
   .stride-hero-main {
     grid-template-columns: 1fr;
   }

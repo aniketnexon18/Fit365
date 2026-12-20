@@ -1,23 +1,32 @@
 {
+  "id": "/",
   "name": "Fit365 — Personal Fitness Tracker",
   "short_name": "Fit365",
   "description": "Track your daily fitness, workouts, recovery, and performance with Fit365.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#eef1ea",
   "theme_color": "#d4f639",
   "icons": [
     {
-      "src": "/fit365-logo.jpg",
-      "sizes": "512x512",
-      "type": "image/jpeg",
+      "src": "/fit365-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/fit365-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/fit365-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/fit365-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

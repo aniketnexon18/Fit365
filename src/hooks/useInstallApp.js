@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
 
+function isIOSDevice() {
+  if (typeof navigator === 'undefined') return false;
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
 function startDirectDownload() {
   const link = document.createElement('a');
   link.href = '/Fit365-App.html';
@@ -52,6 +57,12 @@ export function useInstallApp() {
       }
       setDeferredPrompt(null);
     }
+
+    if (isIOSDevice()) {
+      setShowGuideModal(true);
+      return;
+    }
+
     startDirectDownload();
   };
 
