@@ -39,41 +39,73 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
 
     setSubmitting(true);
 
-    if (mode === 'signup') {
-      const { data, error } = await supabase.auth.signUp({
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            data: {
+              full_name: trimmedName,
+              phone: trimmedPhone || null,
+            },
+          },
+        });
+
+        if (error) {
+          setErrorMsg(error.message);
+          return;
+        }
+
+        const { error: insertError } = await supabase.from('athlete_signups').insert([
+          {
+            user_id: data?.session ? data?.user?.id || null : null,
+            full_name: trimmedName,
+            email: trimmedEmail,
+            phone: trimmedPhone || null,
+            source: 'welcome_signup',
+          },
+        ]);
+
+        if (insertError) {
+          console.warn('athlete_signups insert warning:', insertError.message);
+        }
+
+        const profile = {
+          name: trimmedName,
+          email: trimmedEmail,
+          userId: data?.user?.id || null,
+        };
+
+        try {
+          localStorage.setItem('fit365_athlete_email', trimmedEmail);
+          localStorage.setItem('fit365_athlete_profile', JSON.stringify(profile));
+        } catch {
+          // Ignore storage errors
+        }
+
+        onAuthenticated(data?.session || null, profile);
+        return;
+      }
+
+      // Log in mode
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: trimmedEmail,
         password,
-        options: {
-          data: {
-            full_name: trimmedName,
-            phone: trimmedPhone || null,
-          },
-        },
       });
 
       if (error) {
-        setSubmitting(false);
         setErrorMsg(error.message);
         return;
       }
 
-      const { error: insertError } = await supabase.from('athlete_signups').insert([
-        {
-          user_id: data?.user?.id || null,
-          full_name: trimmedName,
-          email: trimmedEmail,
-          phone: trimmedPhone || null,
-          source: 'welcome_signup',
-        },
-      ]);
-
-      if (insertError) {
-        // Non-fatal if auth user was created; still log for debugging
-        console.warn('athlete_signups insert warning:', insertError.message);
-      }
+      const resolvedName =
+        data?.user?.user_metadata?.full_name ||
+        trimmedEmail.split('@')[0] ||
+        'Athlete';
 
       const profile = {
-        name: trimmedName,
+        name: resolvedName,
         email: trimmedEmail,
         userId: data?.user?.id || null,
       };
@@ -85,43 +117,12 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest }) {
         // Ignore storage errors
       }
 
-      setSubmitting(false);
       onAuthenticated(data?.session || null, profile);
-      return;
-    }
-
-    // Log in mode
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: trimmedEmail,
-      password,
-    });
-
-    if (error) {
+    } catch (err) {
+      setErrorMsg(err?.message || 'Unable to sign in right now. Please try again.');
+    } finally {
       setSubmitting(false);
-      setErrorMsg(error.message);
-      return;
     }
-
-    const resolvedName =
-      data?.user?.user_metadata?.full_name ||
-      trimmedEmail.split('@')[0] ||
-      'Athlete';
-
-    const profile = {
-      name: resolvedName,
-      email: trimmedEmail,
-      userId: data?.user?.id || null,
-    };
-
-    try {
-      localStorage.setItem('fit365_athlete_email', trimmedEmail);
-      localStorage.setItem('fit365_athlete_profile', JSON.stringify(profile));
-    } catch {
-      // Ignore storage errors
-    }
-
-    setSubmitting(false);
-    onAuthenticated(data?.session || null, profile);
   };
 
   return (

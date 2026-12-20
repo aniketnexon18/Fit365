@@ -101,25 +101,31 @@ export default function App() {
     if (!supabase) return undefined;
     let mounted = true;
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      const nextSession = data?.session || null;
-      setAuthSession(nextSession);
-      if (nextSession?.user) {
-        const nextProfile = {
-          name:
-            nextSession.user.user_metadata?.full_name ||
-            nextSession.user.email?.split('@')[0] ||
-            'Athlete',
-          email: nextSession.user.email,
-          userId: nextSession.user.id,
-        };
-        setActiveProfile(nextProfile);
-      }
-      setAuthReady(true);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        const nextSession = data?.session || null;
+        setAuthSession(nextSession);
+        if (nextSession?.user) {
+          const nextProfile = {
+            name:
+              nextSession.user.user_metadata?.full_name ||
+              nextSession.user.email?.split('@')[0] ||
+              'Athlete',
+            email: nextSession.user.email,
+            userId: nextSession.user.id,
+          };
+          setActiveProfile(nextProfile);
+          setViewMode('app');
+        }
+        setAuthReady(true);
+      })
+      .catch(() => {
+        if (mounted) setAuthReady(true);
+      });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setAuthSession(nextSession || null);
       if (nextSession?.user) {
         const nextProfile = {
@@ -131,6 +137,10 @@ export default function App() {
           userId: nextSession.user.id,
         };
         setActiveProfile(nextProfile);
+        if (event === 'SIGNED_IN') {
+          setViewMode('app');
+          setWelcomeDismissed(true);
+        }
       }
       setAuthReady(true);
     });
@@ -402,7 +412,9 @@ export default function App() {
           if (profile) {
             setActiveProfile(profile);
           }
+          setWelcomeDismissed(true);
           setViewMode('app');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
           showToast(`Welcome, ${profile?.name || 'Athlete'}! Fresh dashboard ready.`);
         }}
         onContinueGuest={() => {
