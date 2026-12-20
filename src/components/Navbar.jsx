@@ -48,7 +48,11 @@ export default function Navbar({
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           >
-            <VoltBolt size={18} />
+            <img
+              src="/fit365-logo.jpg"
+              alt="Fit365"
+              style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover' }}
+            />
             <span>FIT365</span>
           </button>
 

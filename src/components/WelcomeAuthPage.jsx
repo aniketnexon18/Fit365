@@ -148,10 +148,16 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-          <span className="hud-badge">
-            <VoltBolt size={12} />
-            FIT365 OS 3.1 // FREE FOR ALL
-          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            <img
+              src="/fit365-logo.jpg"
+              alt="Fit365"
+              style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', border: '1px solid rgba(17,20,17,0.1)' }}
+            />
+            <span className="hud-badge">
+              FIT365 OS 3.1 // FREE FOR ALL
+            </span>
+          </div>
           <span className="font-mono" style={{ fontSize: 10, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <ShieldCheck size={12} color="var(--volt)" />
             CLOUD SYNC

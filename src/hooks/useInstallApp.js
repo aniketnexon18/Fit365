@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
 
+function startDirectDownload() {
+  const link = document.createElement('a');
+  link.href = '/Fit365-App.html';
+  link.download = 'Fit365-App.html';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 export function useInstallApp() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(() => {
@@ -38,11 +47,12 @@ export function useInstallApp() {
       const { outcome } = await deferredPrompt.userChoice;
       if (outcome === 'accepted') {
         setIsInstalled(true);
+        setDeferredPrompt(null);
+        return;
       }
       setDeferredPrompt(null);
-      return;
     }
-    setShowGuideModal(true);
+    startDirectDownload();
   };
 
   return {

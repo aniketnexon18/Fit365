@@ -22,7 +22,11 @@ export default function Footer({ onLaunchTracker, onJumpSection }) {
       >
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 800, letterSpacing: '0.12em' }}>
-            <VoltBolt size={16} />
+            <img
+              src="/fit365-logo.jpg"
+              alt="Fit365"
+              style={{ width: 28, height: 28, borderRadius: 7, objectFit: 'cover' }}
+            />
             <span>FIT365</span>
           </div>
           <p className="font-mono" style={{ fontSize: 11, color: 'var(--text-muted)', margin: '6px 0 0' }}>

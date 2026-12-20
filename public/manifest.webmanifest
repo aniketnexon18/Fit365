@@ -8,6 +8,12 @@
   "theme_color": "#d4f639",
   "icons": [
     {
+      "src": "/fit365-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
       "src": "/fit365-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",

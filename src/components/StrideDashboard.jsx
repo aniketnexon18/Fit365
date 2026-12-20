@@ -249,7 +249,11 @@ export default function StrideDashboard({
             {/* Top Navigation Bar */}
             <div className="stride-nav">
               <div className="stride-brand">
-                <Zap size={18} fill="#d4f639" color="#d4f639" />
+                <img
+                  src="/fit365-logo.jpg"
+                  alt="Fit365"
+                  style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'cover', boxShadow: '0 2px 10px rgba(0,0,0,0.18)' }}
+                />
                 <span>Fit365</span>
               </div>
 
