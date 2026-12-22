@@ -19,6 +19,7 @@ import WelcomeAuthPage from './components/WelcomeAuthPage';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
+import { trackAndGetVisitorCount } from './utils/visitorCounter';
 import {
   ACTIVITY_MODES,
   computeExactCalories,
@@ -58,6 +59,10 @@ function createInitialSession(plan, mode = 'walk') {
     liveBpm: 0,
     currentSpeedKmh: 0,
     gpsLocked: false,
+    locationStatus: 'idle', // 'idle' | 'requesting' | 'granted' | 'denied' | 'unsupported'
+    lastPosition: null,
+    gpsPoints: [],
+    lastMovedAt: 0,
     distanceKm: 0,
     calories: 0,
     laps: [],
@@ -67,16 +72,23 @@ function createInitialSession(plan, mode = 'walk') {
 export default function App() {
   const saved = loadSavedState();
 
-  const [viewMode, setViewMode] = useState(() => {
+  const hasProfileOnBoot = (() => {
     try {
-      return localStorage.getItem('fit365_athlete_profile') ? 'app' : 'landing';
+      return Boolean(localStorage.getItem('fit365_athlete_profile'));
     } catch {
-      return 'landing';
+      return false;
     }
-  }); // 'landing' | 'app'
+  })();
+
+  const [viewMode, setViewMode] = useState(hasProfileOnBoot ? 'app' : 'landing'); // 'landing' | 'app'
   const [appTab, setAppTab] = useState('overview');
-  const [telemetry, setTelemetry] = useState(saved?.telemetry || INITIAL_TELEMETRY);
-  const [workouts, setWorkouts] = useState(saved?.workouts || INITIAL_WORKOUT_LOG);
+  const [telemetry, setTelemetry] = useState(() =>
+    hasProfileOnBoot ? ZERO_TELEMETRY : saved?.telemetry || INITIAL_TELEMETRY
+  );
+  const [workouts, setWorkouts] = useState(() =>
+    hasProfileOnBoot ? [] : saved?.workouts || INITIAL_WORKOUT_LOG
+  );
+  const [visitorCount, setVisitorCount] = useState(1);
   const [wearables, setWearables] = useState(saved?.wearables || WEARABLE_DEVICES);
   const [isSwappedEasy, setIsSwappedEasy] = useState(saved?.isSwappedEasy || false);
 
@@ -107,6 +119,10 @@ export default function App() {
 
   const { isInstalled, showGuideModal, setShowGuideModal, triggerInstall } = useInstallApp();
   const showToast = (msg) => setToast(msg);
+
+  useEffect(() => {
+    trackAndGetVisitorCount().then((count) => setVisitorCount(count));
+  }, []);
 
   // Sync Supabase Auth session & load saved workouts for signed-in users
   useEffect(() => {
@@ -239,82 +255,108 @@ export default function App() {
     }
   }, [telemetry, workouts, wearables, isSwappedEasy]);
 
-  // Live Workout Session Timer + Exact GPS / Activity Speed Tracking
+  // Live Workout Session Timer + Strict Real GPS Tracking (0 distance when stationary)
   useEffect(() => {
     if (!session.isRunning) return undefined;
 
-    let lastPos = null;
-    let lastPosTime = null;
+    let lastPos = session.lastPosition;
+    let lastPosTime = Date.now();
     let gpsWatchId = null;
-    let hasRealGpsFix = false;
 
     if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
       gpsWatchId = navigator.geolocation.watchPosition(
         (pos) => {
           const { latitude, longitude, accuracy, speed } = pos.coords;
-          if (accuracy && accuracy > 50) return; // ignore noisy cell-tower jumps
-          const now = pos.timestamp || Date.now();
-          hasRealGpsFix = true;
+          // Ignore low-accuracy cell/WiFi drift so sitting still never adds fake distance
+          if (accuracy && accuracy > 35) return;
 
-          if (lastPos && lastPosTime) {
+          const now = pos.timestamp || Date.now();
+
+          if (lastPos) {
             const dtSec = Math.max(0.5, (now - lastPosTime) / 1000);
             const deltaKm = haversineKm(lastPos.lat, lastPos.lng, latitude, longitude);
             const impliedSpeedKmh = (deltaKm / dtSec) * 3600;
 
-            // Filter out GPS jitter (< 2m) or impossible teleport jumps (> 60 km/h)
-            const validDeltaKm = deltaKm >= 0.002 && impliedSpeedKmh <= 60 ? deltaKm : 0;
-            const liveSpeedKmh =
-              typeof speed === 'number' && speed >= 0
+            // Require at least 5 meters of real movement and realistic human speed (1.0 - 55 km/h)
+            const isMoving = deltaKm >= 0.005 && impliedSpeedKmh >= 1.0 && impliedSpeedKmh <= 55;
+            const validDeltaKm = isMoving ? deltaKm : 0;
+            const liveSpeedKmh = isMoving
+              ? typeof speed === 'number' && speed > 0.3
                 ? Number((speed * 3.6).toFixed(1))
-                : validDeltaKm > 0
-                  ? Number(impliedSpeedKmh.toFixed(1))
-                  : 0;
+                : Number(impliedSpeedKmh.toFixed(1))
+              : 0;
 
+            setSession((prev) => {
+              const modeCfg = ACTIVITY_MODES[prev.activityMode] || ACTIVITY_MODES.walk;
+              const speedFactorMet = isMoving
+                ? Math.max(2.0, Math.min(14.0, liveSpeedKmh * 0.85))
+                : 1.2;
+              const activeHr = isMoving
+                ? Math.min(190, Math.max(85, Math.round(70 + liveSpeedKmh * 7.5)))
+                : Number(telemetry.restingHr || 62);
+              const addedKcal = isMoving
+                ? computeExactCalories({
+                    met: speedFactorMet,
+                    durationMin: dtSec / 60,
+                    avgHr: activeHr,
+                  })
+                : 0;
+
+              return {
+                ...prev,
+                gpsLocked: true,
+                locationStatus: 'granted',
+                lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(accuracy || 0) },
+                gpsPoints: isMoving
+                  ? [...prev.gpsPoints.slice(-120), { lat: latitude, lng: longitude }]
+                  : prev.gpsPoints,
+                lastMovedAt: isMoving ? now : prev.lastMovedAt,
+                currentSpeedKmh: liveSpeedKmh,
+                liveBpm: activeHr,
+                distanceKm: Number((prev.distanceKm + validDeltaKm).toFixed(4)),
+                calories: prev.calories + addedKcal,
+              };
+            });
+          } else {
             setSession((prev) => ({
               ...prev,
               gpsLocked: true,
-              currentSpeedKmh: liveSpeedKmh,
-              distanceKm: Number((prev.distanceKm + validDeltaKm).toFixed(4)),
+              locationStatus: 'granted',
+              lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(accuracy || 0) },
+              gpsPoints: [{ lat: latitude, lng: longitude }],
+              currentSpeedKmh: 0,
             }));
-          } else {
-            setSession((prev) => ({ ...prev, gpsLocked: true }));
           }
 
           lastPos = { lat: latitude, lng: longitude };
           lastPosTime = now;
         },
-        () => {
-          hasRealGpsFix = false;
+        (err) => {
+          setSession((prev) => ({
+            ...prev,
+            isRunning: false,
+            gpsLocked: false,
+            locationStatus: err?.code === 1 ? 'denied' : 'unsupported',
+            currentSpeedKmh: 0,
+          }));
+          showToast('GPS signal lost or permission denied. Tracking paused.');
         },
-        { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       );
     }
 
     const timer = setInterval(() => {
+      const now = Date.now();
       setSession((prev) => {
-        const modeCfg = ACTIVITY_MODES[prev.activityMode] || ACTIVITY_MODES.walk;
-        const nextElapsed = prev.elapsedSec + 1;
-        const jitter = Math.round(Math.sin(nextElapsed * 0.5) * 2);
-        const bpm = modeCfg.speedKmh === 0 && prev.activityMode === 'rest'
-          ? 72 + jitter
-          : Math.min(190, Math.max(85, modeCfg.targetHr + jitter));
-
-        // If GPS is locked, GPS watchPosition handles distance; otherwise use exact mode speed
-        const speedKmh = hasRealGpsFix ? prev.currentSpeedKmh : modeCfg.speedKmh;
-        const speedKmPerSec = hasRealGpsFix ? 0 : modeCfg.speedKmh / 3600;
-        const kcalPerSec = computeExactCalories({
-          met: modeCfg.met,
-          durationMin: 1 / 60,
-          avgHr: bpm,
-        });
+        const stationaryForMs = now - (prev.lastMovedAt || 0);
+        const isCurrentlyMoving = prev.lastMovedAt > 0 && stationaryForMs < 5000;
+        const restingBpm = Number(telemetry.restingHr || 62);
 
         return {
           ...prev,
-          elapsedSec: nextElapsed,
-          liveBpm: bpm,
-          currentSpeedKmh: speedKmh,
-          distanceKm: Number((prev.distanceKm + speedKmPerSec).toFixed(4)),
-          calories: prev.calories + kcalPerSec,
+          elapsedSec: prev.elapsedSec + 1,
+          currentSpeedKmh: isCurrentlyMoving ? prev.currentSpeedKmh : 0,
+          liveBpm: isCurrentlyMoving ? prev.liveBpm : restingBpm,
         };
       });
     }, 1000);
@@ -325,7 +367,59 @@ export default function App() {
         navigator.geolocation.clearWatch(gpsWatchId);
       }
     };
-  }, [session.isRunning]);
+  }, [session.isRunning, telemetry.restingHr]);
+
+  const handleToggleLiveTracking = (shouldRun) => {
+    if (!shouldRun) {
+      setSession((s) => ({
+        ...s,
+        isRunning: false,
+        currentSpeedKmh: 0,
+        liveBpm: 0,
+      }));
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setSession((s) => ({ ...s, locationStatus: 'unsupported' }));
+      showToast('GPS location is not supported on this browser.');
+      return;
+    }
+
+    setSession((s) => ({ ...s, locationStatus: 'requesting' }));
+    showToast('Requesting location permission for exact GPS tracking...');
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        setSession((s) => ({
+          ...s,
+          isRunning: true,
+          gpsLocked: true,
+          locationStatus: 'granted',
+          lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(accuracy || 0) },
+          gpsPoints: [{ lat: latitude, lng: longitude }],
+          currentSpeedKmh: 0,
+          liveBpm: Number(telemetry.restingHr || 62),
+        }));
+        showToast('Location locked! Start moving to track exact distance.');
+      },
+      (err) => {
+        setSession((s) => ({
+          ...s,
+          isRunning: false,
+          gpsLocked: false,
+          locationStatus: err?.code === 1 ? 'denied' : 'unsupported',
+        }));
+        showToast(
+          err?.code === 1
+            ? 'Location permission denied. Please allow GPS access to track distance.'
+            : 'Unable to determine your location. Check GPS and try again.'
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
+  };
 
   const navigateSection = (id) => {
     const el = document.getElementById(id);
@@ -503,6 +597,7 @@ export default function App() {
           }}
           onDownloadApp={triggerInstall}
           isAppInstalled={isInstalled}
+          visitorCount={visitorCount}
         />
         {showGuideModal && <InstallAppModal onClose={() => setShowGuideModal(false)} />}
       </>
@@ -526,13 +621,7 @@ export default function App() {
           telemetry={telemetry}
           workouts={workouts}
           session={session}
-          onToggleSession={(running) =>
-            setSession((s) => ({
-              ...s,
-              isRunning: running,
-              currentSpeedKmh: running ? s.currentSpeedKmh : 0,
-            }))
-          }
+          onToggleSession={handleToggleLiveTracking}
           onChangeActivityMode={(mode) =>
             setSession((s) => ({
               ...s,
@@ -551,6 +640,7 @@ export default function App() {
           onOpenLogModal={() => setLogModalOpen(true)}
           onDownloadApp={triggerInstall}
           isAppInstalled={isInstalled}
+          visitorCount={visitorCount}
           onSignOut={handleSignOut}
           onOpenOverview={() => setViewMode('landing')}
         />
@@ -566,6 +656,7 @@ export default function App() {
             onOpenGetFit365={() => setGetFit365Open(true)}
             onDownloadApp={triggerInstall}
             isAppInstalled={isInstalled}
+            visitorCount={visitorCount}
             onOpenAuth={() => setWelcomeDismissed(false)}
             onSignOut={handleSignOut}
             user={isSignedIn ? { email: activeProfile?.email || authSession?.user?.email, name: athleteName } : null}

@@ -18,6 +18,7 @@ import {
   Square,
   Target,
   TrendingUp,
+  Users,
   Zap,
 } from 'lucide-react';
 import { formatTimer } from '../utils/formatters';
@@ -57,6 +58,7 @@ export default function StrideDashboard({
   onOpenLogModal,
   onDownloadApp,
   isAppInstalled,
+  visitorCount = 1,
   onSignOut,
   onOpenOverview,
 }) {
@@ -131,6 +133,24 @@ export default function StrideDashboard({
               </span>
               !
             </span>
+            <span
+              title="Total Website Visitors"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 11px',
+                borderRadius: 999,
+                background: '#f1f4ee',
+                border: '1px solid rgba(17,20,17,0.08)',
+                fontSize: 12,
+                fontWeight: 600,
+                color: '#111411',
+              }}
+            >
+              <Users size={13} />
+              {Number(visitorCount || 1).toLocaleString()} Visitors
+            </span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -152,7 +172,11 @@ export default function StrideDashboard({
               }}
             >
               {session.isRunning ? <Square size={12} /> : <Play size={12} />}
-              {session.isRunning ? 'Stop Tracking' : 'Start Live Tracking'}
+              {session.locationStatus === 'requesting'
+                ? 'Allow Location...'
+                : session.isRunning
+                  ? 'Stop Tracking'
+                  : 'Start Live Tracking'}
             </button>
 
             {session.elapsedSec > 0 && (
@@ -369,7 +393,14 @@ export default function StrideDashboard({
                     </button>
                   ))}
                   <span style={{ fontSize: 11.5, marginLeft: 6, opacity: 0.9 }}>
-                    {modeCfg.label} ({session.isRunning ? (session.gpsLocked ? 'GPS Active' : `${modeCfg.speedKmh} km/h`) : 'Stopped'})
+                    {modeCfg.label} ·{' '}
+                    {session.locationStatus === 'denied'
+                      ? 'Location Denied (Allow GPS)'
+                      : session.isRunning
+                        ? session.currentSpeedKmh > 0
+                          ? `GPS Moving (${session.currentSpeedKmh} km/h)`
+                          : 'GPS Locked · Stationary (0.0 km/h)'
+                        : 'Ready · Allow GPS to Track'}
                   </span>
                 </div>
               </div>
@@ -405,11 +436,21 @@ export default function StrideDashboard({
 
                 <div className="stride-live-card">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 500 }}>Live Tracking</span>
+                    <span style={{ fontSize: 13, fontWeight: 500 }}>Live GPS Tracking</span>
                     <span className="stride-tempo-pill">
-                      {session.isRunning ? `${modeCfg.label} · Live` : 'Stopped · 0'}
+                      {session.isRunning
+                        ? session.currentSpeedKmh > 0
+                          ? `${modeCfg.label} · Moving`
+                          : `${modeCfg.label} · Stationary`
+                        : 'Stopped · 0'}
                     </span>
                   </div>
+
+                  {session.lastPosition && (
+                    <div style={{ fontSize: 10.5, opacity: 0.85, marginBottom: 6 }}>
+                      Lat {session.lastPosition.lat.toFixed(5)} · Lng {session.lastPosition.lng.toFixed(5)} (±{session.lastPosition.accuracy}m)
+                    </div>
+                  )}
 
                   {showRoutes && (
                     <svg viewBox="0 0 220 74" style={{ width: '100%', height: 68, display: 'block' }}>

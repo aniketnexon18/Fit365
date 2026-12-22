@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ShieldCheck, ArrowRight, Download } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, ArrowRight, Download, Users } from 'lucide-react';
 import { VoltBolt } from './ui/VoltVisuals';
 import { supabase } from '../lib/supabase';
 
@@ -14,7 +14,7 @@ const inputStyle = {
   boxSizing: 'border-box',
 };
 
-export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDownloadApp, isAppInstalled }) {
+export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDownloadApp, isAppInstalled, visitorCount = 1 }) {
   const [mode, setMode] = useState('signup'); // 'signup' | 'login'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -158,9 +158,13 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
               FIT365 OS 3.1 // FREE FOR ALL
             </span>
           </div>
-          <span className="font-mono" style={{ fontSize: 10, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <ShieldCheck size={12} color="var(--volt)" />
-            CLOUD SYNC
+          <span
+            className="font-mono"
+            title="Total Website Visitors"
+            style={{ fontSize: 11, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}
+          >
+            <Users size={13} />
+            {Number(visitorCount || 1).toLocaleString()} Visitors
           </span>
         </div>
 

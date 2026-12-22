@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, X, Activity, Download } from 'lucide-react';
+import { Menu, X, Activity, Download, Users } from 'lucide-react';
 import { VoltBolt } from './ui/VoltVisuals';
 import './Navbar.css';
 
@@ -16,6 +16,7 @@ export default function Navbar({
   onOpenGetFit365,
   onDownloadApp,
   isAppInstalled,
+  visitorCount = 1,
   onOpenAuth,
   onSignOut,
   user,
@@ -70,6 +71,23 @@ export default function Navbar({
           </nav>
 
           <div className="voltra-nav-actions">
+            <span
+              title="Total Website Visitors"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 11px',
+                borderRadius: 999,
+                background: 'rgba(17,20,17,0.06)',
+                fontSize: 11.5,
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+              }}
+            >
+              <Users size={13} />
+              {Number(visitorCount || 1).toLocaleString()}
+            </span>
             <button
               type="button"
               className="mode-switch-pill"
