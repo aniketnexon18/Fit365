@@ -19,6 +19,13 @@ import WelcomeAuthPage from './components/WelcomeAuthPage';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
+import {
+  ACTIVITY_MODES,
+  computeExactCalories,
+  computeTrimp,
+  haversineKm,
+  trimpToStrain,
+} from './utils/fitnessMath';
 
 const STORAGE_KEY = 'fit365_os_state_v1';
 
@@ -38,16 +45,19 @@ function getTimeGreeting() {
   return 'Good Evening';
 }
 
-function createInitialSession(plan) {
+function createInitialSession(plan, mode = 'walk') {
   return {
     planId: plan.id,
     planTitle: plan.title,
+    activityMode: mode,
     isRunning: false,
     elapsedSec: 0,
     intervalIndex: 0,
     intervalElapsedSec: 0,
     intervals: plan.intervals,
-    liveBpm: plan.intervals[0]?.targetHr || 132,
+    liveBpm: 0,
+    currentSpeedKmh: 0,
+    gpsLocked: false,
     distanceKm: 0,
     calories: 0,
     laps: [],
@@ -229,49 +239,92 @@ export default function App() {
     }
   }, [telemetry, workouts, wearables, isSwappedEasy]);
 
-  // Live Workout Session Interval Timer
+  // Live Workout Session Timer + Exact GPS / Activity Speed Tracking
   useEffect(() => {
     if (!session.isRunning) return undefined;
 
+    let lastPos = null;
+    let lastPosTime = null;
+    let gpsWatchId = null;
+    let hasRealGpsFix = false;
+
+    if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy, speed } = pos.coords;
+          if (accuracy && accuracy > 50) return; // ignore noisy cell-tower jumps
+          const now = pos.timestamp || Date.now();
+          hasRealGpsFix = true;
+
+          if (lastPos && lastPosTime) {
+            const dtSec = Math.max(0.5, (now - lastPosTime) / 1000);
+            const deltaKm = haversineKm(lastPos.lat, lastPos.lng, latitude, longitude);
+            const impliedSpeedKmh = (deltaKm / dtSec) * 3600;
+
+            // Filter out GPS jitter (< 2m) or impossible teleport jumps (> 60 km/h)
+            const validDeltaKm = deltaKm >= 0.002 && impliedSpeedKmh <= 60 ? deltaKm : 0;
+            const liveSpeedKmh =
+              typeof speed === 'number' && speed >= 0
+                ? Number((speed * 3.6).toFixed(1))
+                : validDeltaKm > 0
+                  ? Number(impliedSpeedKmh.toFixed(1))
+                  : 0;
+
+            setSession((prev) => ({
+              ...prev,
+              gpsLocked: true,
+              currentSpeedKmh: liveSpeedKmh,
+              distanceKm: Number((prev.distanceKm + validDeltaKm).toFixed(4)),
+            }));
+          } else {
+            setSession((prev) => ({ ...prev, gpsLocked: true }));
+          }
+
+          lastPos = { lat: latitude, lng: longitude };
+          lastPosTime = now;
+        },
+        () => {
+          hasRealGpsFix = false;
+        },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
+      );
+    }
+
     const timer = setInterval(() => {
       setSession((prev) => {
-        const current = prev.intervals[prev.intervalIndex];
-        if (!current) {
-          return { ...prev, isRunning: false };
-        }
-
+        const modeCfg = ACTIVITY_MODES[prev.activityMode] || ACTIVITY_MODES.walk;
         const nextElapsed = prev.elapsedSec + 1;
-        let nextIdx = prev.intervalIndex;
-        let nextIntElapsed = prev.intervalElapsedSec + 1;
+        const jitter = Math.round(Math.sin(nextElapsed * 0.5) * 2);
+        const bpm = modeCfg.speedKmh === 0 && prev.activityMode === 'rest'
+          ? 72 + jitter
+          : Math.min(190, Math.max(85, modeCfg.targetHr + jitter));
 
-        if (nextIntElapsed >= current.durationSec) {
-          if (nextIdx + 1 < prev.intervals.length) {
-            nextIdx += 1;
-            nextIntElapsed = 0;
-          } else {
-            return { ...prev, isRunning: false };
-          }
-        }
-
-        const activeBlock = prev.intervals[nextIdx] || current;
-        const jitter = Math.round(Math.sin(nextElapsed * 0.7) * 3);
-        const bpm = Math.min(194, Math.max(92, activeBlock.targetHr + jitter));
-        const speedKmPerSec = activeBlock.type === 'work' ? 12.8 / 3600 : 9.4 / 3600;
-        const kcalPerSec = (bpm / 145) * (13 / 60);
+        // If GPS is locked, GPS watchPosition handles distance; otherwise use exact mode speed
+        const speedKmh = hasRealGpsFix ? prev.currentSpeedKmh : modeCfg.speedKmh;
+        const speedKmPerSec = hasRealGpsFix ? 0 : modeCfg.speedKmh / 3600;
+        const kcalPerSec = computeExactCalories({
+          met: modeCfg.met,
+          durationMin: 1 / 60,
+          avgHr: bpm,
+        });
 
         return {
           ...prev,
           elapsedSec: nextElapsed,
-          intervalIndex: nextIdx,
-          intervalElapsedSec: nextIntElapsed,
           liveBpm: bpm,
-          distanceKm: prev.distanceKm + speedKmPerSec,
+          currentSpeedKmh: speedKmh,
+          distanceKm: Number((prev.distanceKm + speedKmPerSec).toFixed(4)),
           calories: prev.calories + kcalPerSec,
         };
       });
     }, 1000);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (gpsWatchId !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+      }
+    };
   }, [session.isRunning]);
 
   const navigateSection = (id) => {
@@ -326,22 +379,29 @@ export default function App() {
   };
 
   const handleCompleteSession = () => {
+    const modeCfg = ACTIVITY_MODES[session.activityMode] || ACTIVITY_MODES.walk;
     const durationMin = Math.max(1, Math.round(session.elapsedSec / 60));
-    const burned = Math.max(18, Math.round(session.calories));
-    const addedStrain = Number(Math.max(0.8, (durationMin / 30) * 4.5).toFixed(1));
+    const avgHr = session.liveBpm > 0 ? session.liveBpm : modeCfg.targetHr;
+    const burned = Math.max(
+      1,
+      Math.round(session.calories) ||
+        computeExactCalories({ met: modeCfg.met, durationMin, avgHr })
+    );
+    const trimp = computeTrimp({ durationMin, avgHr });
+    const addedStrain = trimpToStrain(trimp);
 
     const entry = {
       id: `w-${Date.now()}`,
       date: 'Today · Completed live',
-      title: session.planTitle,
-      type: session.planId === 'power-lift' ? 'Strength' : 'Run',
+      title: `${modeCfg.label} Session`,
+      type: modeCfg.discipline,
       durationMin,
-      avgHr: session.liveBpm,
-      maxHr: Math.min(196, session.liveBpm + 11),
+      avgHr,
+      maxHr: Math.min(196, avgHr + 11),
       strain: addedStrain,
       distanceKm: Number(session.distanceKm.toFixed(2)),
       calories: burned,
-      notes: `Live Fit365 session (${session.laps.length} lap split${session.laps.length === 1 ? '' : 's'}).`,
+      notes: `Live Fit365 ${modeCfg.label} (${session.gpsLocked ? 'GPS' : 'Activity'} tracked).`,
     };
 
     setWorkouts((prev) => [entry, ...prev]);
@@ -359,7 +419,7 @@ export default function App() {
             user_id: authSession?.user?.id || null,
             athlete_email: authSession?.user?.email || athleteEmail,
             title: entry.title,
-            discipline: entry.type,
+            discipline: entry.type === 'Walk' ? 'Run' : entry.type,
             duration_min: entry.durationMin,
             avg_hr: entry.avgHr,
             max_hr: entry.maxHr,
@@ -373,13 +433,14 @@ export default function App() {
     }
     setTelemetry((prev) => ({
       ...prev,
+      heartRate: avgHr,
       dailyStrain: Number(Math.min(21, prev.dailyStrain + addedStrain).toFixed(1)),
       caloriesBurned: prev.caloriesBurned + burned,
       streakDays: prev.streakDays + 1,
     }));
-    setSession(createInitialSession(activePrescription));
+    setSession(createInitialSession(activePrescription, session.activityMode));
     setAppTab('log');
-    showToast(`Saved ${entry.title} (+${burned} kcal)`);
+    showToast(`Saved ${entry.title} (${entry.distanceKm} km · +${burned} kcal)`);
   };
 
   const handleToggleWearable = (id) => {
@@ -465,7 +526,27 @@ export default function App() {
           telemetry={telemetry}
           workouts={workouts}
           session={session}
-          onToggleSession={(running) => setSession((s) => ({ ...s, isRunning: running }))}
+          onToggleSession={(running) =>
+            setSession((s) => ({
+              ...s,
+              isRunning: running,
+              currentSpeedKmh: running ? s.currentSpeedKmh : 0,
+            }))
+          }
+          onChangeActivityMode={(mode) =>
+            setSession((s) => ({
+              ...s,
+              activityMode: mode,
+            }))
+          }
+          onUpdateSleepRecovery={({ sleepHours, hrvMs, restingHr }) =>
+            setTelemetry((prev) => ({
+              ...prev,
+              sleepHours,
+              hrvMs,
+              restingHr,
+            }))
+          }
           onCompleteSession={handleCompleteSession}
           onOpenLogModal={() => setLogModalOpen(true)}
           onDownloadApp={triggerInstall}

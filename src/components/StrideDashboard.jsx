@@ -3,21 +3,30 @@ import {
   Activity,
   ArrowUpRight,
   Bell,
+  Bike,
   Clock,
   Download,
   Flame,
   Footprints,
   Heart,
   LogOut,
+  Moon,
+  PauseCircle,
   Play,
   Plus,
-  Route,
   Settings,
   Square,
-  Timer,
+  Target,
+  TrendingUp,
   Zap,
 } from 'lucide-react';
-import { formatDuration } from '../utils/formatters';
+import { formatTimer } from '../utils/formatters';
+import {
+  ACTIVITY_MODES,
+  computeExactFitnessMetrics,
+  DEFAULT_PROFILE,
+  formatPaceMinKm,
+} from '../utils/fitnessMath';
 import './StrideDashboard.css';
 
 const TOP_TABS = [
@@ -28,6 +37,13 @@ const TOP_TABS = [
   { id: 'goals', label: 'Race Goals' },
 ];
 
+const RACE_PRESETS = [
+  { id: '5k', label: '5K Run', distanceKm: 5 },
+  { id: '10k', label: '10K Run', distanceKm: 10 },
+  { id: 'hm', label: 'Half Marathon', distanceKm: 21.1 },
+  { id: 'fm', label: 'Marathon', distanceKm: 42.2 },
+];
+
 export default function StrideDashboard({
   athleteName,
   timeGreeting,
@@ -35,6 +51,8 @@ export default function StrideDashboard({
   workouts,
   session,
   onToggleSession,
+  onChangeActivityMode,
+  onUpdateSleepRecovery,
   onCompleteSession,
   onOpenLogModal,
   onDownloadApp,
@@ -45,53 +63,47 @@ export default function StrideDashboard({
   const [activeTab, setActiveTab] = useState('performance');
   const [showRoutes, setShowRoutes] = useState(true);
   const [showAlerts, setShowAlerts] = useState(true);
-  const [activityMode, setActivityMode] = useState('run');
   const [goalKm, setGoalKm] = useState(5);
+  const [selectedRaceId, setSelectedRaceId] = useState('5k');
 
-  const totalDistanceKm = Number(
-    (
-      workouts.reduce((sum, w) => sum + Number(w.distanceKm || 0), 0) +
-      Number(session.distanceKm || 0)
-    ).toFixed(1)
-  );
-  const totalCalories =
-    Number(telemetry.caloriesBurned || 0) + Number(session.calories || 0);
+  const sleepHours = Number(telemetry.sleepHours || 0);
+  const hrvMs = Number(telemetry.hrvMs || 0);
+  const restingHr = Number(telemetry.restingHr || DEFAULT_PROFILE.restingHr);
+
+  const metrics = computeExactFitnessMetrics({
+    workouts,
+    session,
+    sleepHours,
+    hrvMs,
+    restingHr,
+  });
+
+  const activeMode = session.activityMode || 'walk';
+  const modeCfg = ACTIVITY_MODES[activeMode] || ACTIVITY_MODES.walk;
   const weeklyGoalKm = 45;
 
-  // Derived metrics starting at 0 when no workouts are logged
-  const avgPaceKmh =
-    workouts.length > 0
-      ? Number(
-          (
-            workouts.reduce((sum, w) => {
-              const hrs = Math.max(0.05, (w.durationMin || 30) / 60);
-              return sum + (w.distanceKm || 0) / hrs;
-            }, 0) / workouts.length
-          ).toFixed(1)
-        )
-      : session.isRunning && session.elapsedSec > 5
-        ? Number(((session.distanceKm / (session.elapsedSec / 3600)) || 0).toFixed(1))
-        : 0;
+  const liveSpeedDisplay = session.isRunning
+    ? Number(session.currentSpeedKmh || 0).toFixed(1)
+    : metrics.avgSpeedKmh.toFixed(1);
 
-  const stressPct = workouts.length > 0 ? Math.min(100, Math.round((telemetry.dailyStrain / 21) * 100)) : 0;
-  const vo2Pct = workouts.length > 0 ? Math.min(99, Math.round(42 + workouts.length * 4)) : 0;
-  const recoveryPct = Number(telemetry.recovery || 0);
-  const focusScore =
-    workouts.length > 0
-      ? Math.min(100, Math.round(40 + workouts.length * 12 + telemetry.dailyStrain * 1.5))
-      : 0;
-
-  const avgSessionMin =
-    workouts.length > 0
-      ? Math.round(workouts.reduce((s, w) => s + (w.durationMin || 0), 0) / workouts.length)
-      : 0;
+  const livePaceDisplay =
+    session.isRunning && session.distanceKm > 0.01
+      ? formatPaceMinKm(session.distanceKm, session.elapsedSec / 60)
+      : metrics.avgPaceStr;
 
   const weeklyDots = Array.from({ length: 49 }, (_, idx) => {
-    const activeCount = Math.min(49, Math.round((totalDistanceKm / weeklyGoalKm) * 49));
+    const activeCount = Math.min(49, Math.round((metrics.totalDistanceKm / weeklyGoalKm) * 49));
     return idx < activeCount;
   });
 
   const barHeights = [22, 34, 48, 28, 18, 42, 36, 52, 30, 24, 46, 58, 38, 26, 44, 32, 20, 38, 28, 16];
+
+  const activeRace = RACE_PRESETS.find((r) => r.id === selectedRaceId) || { label: 'Custom Goal', distanceKm: goalKm };
+  const targetRaceKm = selectedRaceId === 'custom' ? goalKm : activeRace.distanceKm;
+  const raceProgressPct = Math.min(100, Math.round((metrics.totalDistanceKm / Math.max(0.1, targetRaceKm)) * 100));
+  const remainingRaceKm = Math.max(0, Number((targetRaceKm - metrics.totalDistanceKm).toFixed(2)));
+  const projectedFinishMin =
+    metrics.avgSpeedKmh > 0 ? Math.round((targetRaceKm / metrics.avgSpeedKmh) * 60) : 0;
 
   return (
     <div className="stride-page">
@@ -113,7 +125,11 @@ export default function StrideDashboard({
               FIT365 LIVE
             </span>
             <span style={{ fontSize: 15, fontWeight: 600 }}>
-              Welcome, {timeGreeting}, <span style={{ textDecoration: 'underline', textDecorationColor: '#d4f639', textUnderlineOffset: 4 }}>{athleteName}</span>!
+              Welcome, {timeGreeting},{' '}
+              <span style={{ textDecoration: 'underline', textDecorationColor: '#d4f639', textUnderlineOffset: 4 }}>
+                {athleteName}
+              </span>
+              !
             </span>
           </div>
 
@@ -136,7 +152,7 @@ export default function StrideDashboard({
               }}
             >
               {session.isRunning ? <Square size={12} /> : <Play size={12} />}
-              {session.isRunning ? 'Pause Session' : 'Start Live Tracking'}
+              {session.isRunning ? 'Stop Tracking' : 'Start Live Tracking'}
             </button>
 
             {session.elapsedSec > 0 && (
@@ -305,51 +321,56 @@ export default function StrideDashboard({
             <div className="stride-hero-main">
               <div>
                 <div style={{ fontSize: 15, fontWeight: 500, opacity: 0.95 }}>
-                  &lsaquo; Tracking {TOP_TABS.find((t) => t.id === activeTab)?.label}
+                  &lsaquo; Tracking {TOP_TABS.find((t) => t.id === activeTab)?.label} · {modeCfg.label}
                 </div>
 
                 <div className="stride-stat-chips">
                   <span className="stride-stat-chip">
                     <Clock size={13} />
-                    {session.elapsedSec > 0 ? formatDuration(session.elapsedSec) : '00:00'}
+                    {formatTimer(session.elapsedSec)}
                   </span>
                   <span className="stride-stat-chip">
                     <Flame size={13} />
-                    {totalCalories} cal
+                    {metrics.totalCalories} cal
                   </span>
                   <span className="stride-stat-chip">
                     <Zap size={13} />
-                    {avgPaceKmh} km/h
+                    {liveSpeedDisplay} km/h
                   </span>
                   <span className="stride-stat-chip">
                     <Heart size={13} />
-                    {session.isRunning ? session.liveBpm : telemetry.heartRate} bpm
+                    {metrics.currentHr} bpm
                   </span>
                 </div>
 
                 <div className="stride-big-distance">
-                  <strong>{totalDistanceKm.toFixed(1)}km</strong>
+                  <strong>{metrics.totalDistanceKm.toFixed(2)}km</strong>
                   <span>/ Goal {goalKm} km</span>
                 </div>
 
+                {/* Activity Mode Selector (Walk, Run, Cycle, HIIT, Stationary/Stop) */}
                 <div className="stride-mode-pills">
                   {[
-                    { id: 'timer', icon: Timer },
-                    { id: 'run', icon: Zap },
-                    { id: 'walk', icon: Footprints },
-                    { id: 'route', icon: Route },
-                    { id: 'activity', icon: Activity },
-                  ].map(({ id, icon: Icon }) => (
+                    { id: 'walk', label: 'Walk', icon: Footprints },
+                    { id: 'run', label: 'Run', icon: Zap },
+                    { id: 'cycle', label: 'Cycle', icon: Bike },
+                    { id: 'hiit', label: 'HIIT', icon: Activity },
+                    { id: 'rest', label: 'Stationary', icon: PauseCircle },
+                  ].map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
                       type="button"
-                      className={`stride-mode-pill ${activityMode === id ? 'active' : ''}`}
-                      onClick={() => setActivityMode(id)}
-                      aria-label={id}
+                      title={label}
+                      className={`stride-mode-pill ${activeMode === id ? 'active' : ''}`}
+                      onClick={() => onChangeActivityMode(id)}
+                      aria-label={label}
                     >
                       <Icon size={15} />
                     </button>
                   ))}
+                  <span style={{ fontSize: 11.5, marginLeft: 6, opacity: 0.9 }}>
+                    {modeCfg.label} ({session.isRunning ? (session.gpsLocked ? 'GPS Active' : `${modeCfg.speedKmh} km/h`) : 'Stopped'})
+                  </span>
                 </div>
               </div>
 
@@ -386,7 +407,7 @@ export default function StrideDashboard({
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <span style={{ fontSize: 13, fontWeight: 500 }}>Live Tracking</span>
                     <span className="stride-tempo-pill">
-                      {session.isRunning ? 'Live · Active' : 'Ready · 0'}
+                      {session.isRunning ? `${modeCfg.label} · Live` : 'Stopped · 0'}
                     </span>
                   </div>
 
@@ -404,7 +425,7 @@ export default function StrideDashboard({
 
                   <div style={{ textAlign: 'center', margin: '4px 0 10px' }}>
                     <span style={{ fontSize: 24, fontWeight: 600 }}>
-                      {Number(session.distanceKm || 0).toFixed(1)}
+                      {Number(session.distanceKm || 0).toFixed(2)}
                     </span>{' '}
                     <span style={{ fontSize: 12, opacity: 0.85 }}>km</span>
                   </div>
@@ -421,238 +442,457 @@ export default function StrideDashboard({
                   >
                     <div>
                       <div style={{ opacity: 0.75 }}>Time</div>
-                      <div style={{ fontWeight: 600 }}>
-                        {session.elapsedSec > 0 ? formatDuration(session.elapsedSec) : '00:00'}
-                      </div>
+                      <div style={{ fontWeight: 600 }}>{formatTimer(session.elapsedSec)}</div>
                     </div>
                     <div>
                       <div style={{ opacity: 0.75 }}>Pace</div>
-                      <div style={{ fontWeight: 600 }}>{avgPaceKmh} km/h</div>
+                      <div style={{ fontWeight: 600 }}>{livePaceDisplay} /km</div>
                     </div>
                     <div>
                       <div style={{ opacity: 0.75 }}>Avg HR</div>
-                      <div style={{ fontWeight: 600 }}>
-                        {session.isRunning ? session.liveBpm : telemetry.heartRate} bpm
-                      </div>
+                      <div style={{ fontWeight: 600 }}>{metrics.currentHr} bpm</div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Bottom 6-Card Bento Grid */}
-            <div className="stride-bento-grid">
-              {/* 1. Weekly Distance (Tall Left Card) */}
-              <div className="stride-card stride-card-tall">
-                <div>
-                  <div className="stride-card-head">
-                    <span>Weekly distance</span>
-                    <ArrowUpRight size={14} />
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 10 }}>
-                    <span className="stride-card-num">{totalDistanceKm.toFixed(1)}km</span>
-                    <span style={{ fontSize: 11.5, color: '#788278' }}>Goal {weeklyGoalKm} km</span>
-                  </div>
-                  <div style={{ marginTop: 10 }}>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        fontSize: 11,
-                        fontWeight: 600,
-                        padding: '4px 10px',
-                        borderRadius: 999,
-                        background: totalDistanceKm >= goalKm ? '#d4f639' : '#f1f4ee',
-                        color: '#111411',
-                      }}
-                    >
-                      {totalDistanceKm >= goalKm ? 'Goal Achieved Today' : '0% Started · Ready'}
-                    </span>
-                  </div>
-                </div>
-
-                <div style={{ marginTop: 16 }}>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(7, 1fr)',
-                      gap: 5,
-                      marginBottom: 8,
-                    }}
-                  >
-                    {weeklyDots.map((on, i) => (
+            {/* TAB 1: PERFORMANCE (6-Card Bento Grid) */}
+            {activeTab === 'performance' && (
+              <div className="stride-bento-grid">
+                {/* 1. Weekly Distance */}
+                <div className="stride-card stride-card-tall">
+                  <div>
+                    <div className="stride-card-head">
+                      <span>Weekly distance</span>
+                      <ArrowUpRight size={14} />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 10 }}>
+                      <span className="stride-card-num">{metrics.totalDistanceKm.toFixed(2)}km</span>
+                      <span style={{ fontSize: 11.5, color: '#788278' }}>Goal {weeklyGoalKm} km</span>
+                    </div>
+                    <div style={{ marginTop: 10 }}>
                       <span
-                        key={i}
                         style={{
-                          height: 7,
-                          borderRadius: 2,
-                          background: on ? (i > 34 ? '#111411' : '#d4f639') : '#e9ede4',
+                          display: 'inline-block',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          background: metrics.totalDistanceKm >= goalKm ? '#d4f639' : '#f1f4ee',
+                          color: '#111411',
                         }}
-                      />
-                    ))}
+                      >
+                        {metrics.totalDistanceKm >= goalKm ? 'Daily Goal Achieved' : `${Math.min(100, Math.round((metrics.totalDistanceKm / goalKm) * 100))}% of Daily Goal`}
+                      </span>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#788278' }}>
-                    <span>Mon</span>
-                    <span>Tue</span>
-                    <span>Wed</span>
-                    <span>Thu</span>
-                    <span>Fri</span>
+
+                  <div style={{ marginTop: 16 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 5, marginBottom: 8 }}>
+                      {weeklyDots.map((on, i) => (
+                        <span
+                          key={i}
+                          style={{
+                            height: 7,
+                            borderRadius: 2,
+                            background: on ? (i > 34 ? '#111411' : '#d4f639') : '#e9ede4',
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#788278' }}>
+                      <span>Mon</span>
+                      <span>Tue</span>
+                      <span>Wed</span>
+                      <span>Thu</span>
+                      <span>Fri</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* 2 & 3 & 4 & 5: Middle 2x2 Stack */}
-              <div className="stride-sub-stack">
-                {/* Stress */}
-                <div className="stride-card">
-                  <div className="stride-card-head">
-                    <span>Stress</span>
-                    <ArrowUpRight size={14} />
+                {/* Middle 2x2 Stack */}
+                <div className="stride-sub-stack">
+                  {/* Stress */}
+                  <div className="stride-card">
+                    <div className="stride-card-head">
+                      <span>Stress</span>
+                      <ArrowUpRight size={14} />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
+                      <span className="stride-card-num">{metrics.stressPct}%</span>
+                      <span style={{ fontSize: 11, color: '#788278' }}>TRIMP {metrics.totalTrimp}</span>
+                    </div>
+                    <div style={{ marginTop: 10 }}>
+                      <svg viewBox="0 0 180 54" style={{ width: '100%', height: 48 }}>
+                        <path d="M 16 46 A 74 74 0 0 1 164 46" fill="none" stroke="#ebefe7" strokeWidth="6" strokeLinecap="round" />
+                        {metrics.stressPct > 0 && (
+                          <path
+                            d="M 16 46 A 74 74 0 0 1 130 22"
+                            fill="none"
+                            stroke={metrics.stressPct > 75 ? '#ef4444' : '#d4f639'}
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                          />
+                        )}
+                        <text x="90" y="45" textAnchor="middle" fontSize="10" fill="#525b52">
+                          {metrics.stressPct === 0 ? 'Resting · 0 Load' : metrics.stressPct > 70 ? 'High Strain' : 'Optimal Zone'}
+                        </text>
+                      </svg>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
-                    <span className="stride-card-num">{stressPct}%</span>
-                    <span style={{ fontSize: 11, color: '#788278' }}>Today</span>
-                  </div>
-                  <div style={{ marginTop: 10 }}>
-                    <svg viewBox="0 0 180 54" style={{ width: '100%', height: 48 }}>
-                      <path
-                        d="M 16 46 A 74 74 0 0 1 164 46"
-                        fill="none"
-                        stroke="#ebefe7"
-                        strokeWidth="6"
-                        strokeLinecap="round"
-                      />
-                      {stressPct > 0 && (
-                        <path
-                          d="M 16 46 A 74 74 0 0 1 130 22"
-                          fill="none"
-                          stroke="#d4f639"
-                          strokeWidth="6"
-                          strokeLinecap="round"
+
+                  {/* VO2 Max */}
+                  <div className="stride-card">
+                    <div className="stride-card-head">
+                      <span>VO2 Max</span>
+                      <ArrowUpRight size={14} />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
+                      <span className="stride-card-num">{metrics.vo2Max}</span>
+                      <span style={{ fontSize: 11, color: '#788278' }}>mL/kg/min</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 42, marginTop: 12 }}>
+                      {[14, 18, 28, 36].map((h, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            flex: 1,
+                            height: metrics.vo2Max > 0 ? h : 6,
+                            borderRadius: 4,
+                            background: idx === 3 && metrics.vo2Max > 0 ? '#d4f639' : '#ebefe7',
+                            borderTop: '2px solid #111411',
+                          }}
                         />
-                      )}
-                      <text x="90" y="45" textAnchor="middle" fontSize="10" fill="#525b52">
-                        {stressPct === 0 ? 'Fresh Baseline' : 'Good Condition'}
-                      </text>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Avg Pace */}
+                  <div className="stride-card">
+                    <div className="stride-card-head">
+                      <span>Avg pace</span>
+                      <ArrowUpRight size={14} />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
+                      <span className="stride-card-num">{metrics.avgSpeedKmh}km/h</span>
+                      <span style={{ fontSize: 11, color: '#788278' }}>{metrics.avgPaceStr} /km</span>
+                    </div>
+                    <div style={{ marginTop: 14 }}>
+                      <div style={{ height: 4, borderRadius: 999, background: '#e9ede4' }}>
+                        <div
+                          style={{
+                            width: `${Math.min(100, metrics.avgSpeedKmh * 5)}%`,
+                            height: '100%',
+                            background: '#d4f639',
+                            borderRadius: 999,
+                          }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#788278', marginTop: 8 }}>
+                        <span>Moving: {Math.round(metrics.totalMinutes)}m</span>
+                        <span>Dist: {metrics.totalDistanceKm.toFixed(2)}km</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Recovery */}
+                  <div className="stride-card">
+                    <div className="stride-card-head">
+                      <span>Recovery</span>
+                      <ArrowUpRight size={14} />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
+                      <span className="stride-card-num">{metrics.recoveryPct}%</span>
+                      <span style={{ fontSize: 10.5, color: '#788278' }}>
+                        Sleep {sleepHours}h · HRV {hrvMs}
+                      </span>
+                    </div>
+                    <svg viewBox="0 0 180 42" style={{ width: '100%', height: 38, marginTop: 8 }}>
+                      <path d="M 4 24 Q 45 6, 90 22 T 176 20" fill="none" stroke="#d4f639" strokeWidth="2.5" />
+                      <path d="M 4 20 Q 45 36, 90 20 T 176 24" fill="none" stroke="#111411" strokeWidth="1.6" />
                     </svg>
                   </div>
                 </div>
 
-                {/* VO2 Max */}
-                <div className="stride-card">
-                  <div className="stride-card-head">
-                    <span>VO2 Max</span>
-                    <ArrowUpRight size={14} />
+                {/* Focus Activity Score */}
+                <div className="stride-card stride-card-tall">
+                  <div>
+                    <div className="stride-card-head">
+                      <span>Focus Activity Score</span>
+                      <ArrowUpRight size={14} />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 10 }}>
+                      <span className="stride-card-num">{metrics.focusScore}</span>
+                      <span style={{ fontSize: 11.5, color: '#788278' }}>Avg session {metrics.avgSessionMin} min</span>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
-                    <span className="stride-card-num">{vo2Pct}%</span>
-                    <span style={{ fontSize: 11, color: '#788278' }}>Last 4 weeks</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 42, marginTop: 12 }}>
-                    {[14, 18, 28, 36].map((h, idx) => (
+
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 96, marginTop: 16 }}>
+                    {barHeights.map((h, i) => (
                       <div
-                        key={idx}
+                        key={i}
                         style={{
                           flex: 1,
-                          height: vo2Pct > 0 ? h : 6,
-                          borderRadius: 4,
-                          background: idx === 3 && vo2Pct > 0 ? '#d4f639' : '#ebefe7',
-                          borderTop: '2px solid #111411',
+                          height: metrics.focusScore > 0 ? `${h}%` : '8%',
+                          borderRadius: 999,
+                          background: i % 3 === 0 ? '#111411' : '#d4f639',
                         }}
                       />
                     ))}
                   </div>
-                </div>
 
-                {/* Avg Pace */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#525b52', marginTop: 10 }}>
+                    <span>● Strain {metrics.dailyStrain}</span>
+                    <span>{workouts.length} logged</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: HEART & ZONES */}
+            {activeTab === 'heart' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
                 <div className="stride-card">
                   <div className="stride-card-head">
-                    <span>Avg pace</span>
-                    <ArrowUpRight size={14} />
+                    <span>Heart Rate Telemetry</span>
+                    <Heart size={15} color="#ef4444" />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
-                    <span className="stride-card-num">{avgPaceKmh}km/h</span>
-                    <span style={{ fontSize: 11, color: '#788278' }}>Average</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
+                    <div style={{ padding: 12, borderRadius: 12, background: '#f5f7f2' }}>
+                      <div style={{ fontSize: 11, color: '#788278' }}>Current / Avg HR</div>
+                      <div style={{ fontSize: 28, fontWeight: 700 }}>{metrics.currentHr} bpm</div>
+                    </div>
+                    <div style={{ padding: 12, borderRadius: 12, background: '#f5f7f2' }}>
+                      <div style={{ fontSize: 11, color: '#788278' }}>Max HR (Tanaka)</div>
+                      <div style={{ fontSize: 28, fontWeight: 700 }}>{metrics.hrMax} bpm</div>
+                    </div>
+                    <div style={{ padding: 12, borderRadius: 12, background: '#f5f7f2' }}>
+                      <div style={{ fontSize: 11, color: '#788278' }}>Resting HR</div>
+                      <div style={{ fontSize: 22, fontWeight: 700 }}>{restingHr} bpm</div>
+                    </div>
+                    <div style={{ padding: 12, borderRadius: 12, background: '#f5f7f2' }}>
+                      <div style={{ fontSize: 11, color: '#788278' }}>HR Reserve</div>
+                      <div style={{ fontSize: 22, fontWeight: 700 }}>{metrics.hrMax - restingHr} bpm</div>
+                    </div>
                   </div>
-                  <div style={{ marginTop: 14 }}>
-                    <div style={{ height: 4, borderRadius: 999, background: '#e9ede4', position: 'relative' }}>
-                      <div
-                        style={{
-                          width: `${Math.min(100, avgPaceKmh * 5)}%`,
-                          height: '100%',
-                          background: '#d4f639',
-                          borderRadius: 999,
-                        }}
+                </div>
+
+                <div className="stride-card" style={{ gridColumn: 'span 2' }}>
+                  <div className="stride-card-head" style={{ marginBottom: 12 }}>
+                    <span>5-Zone Heart Rate Distribution (Karvonen / % HRmax)</span>
+                    <span style={{ fontSize: 11, color: '#788278' }}>{Math.round(metrics.totalMinutes)} min total</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {metrics.zones.map((z) => (
+                      <div key={z.id}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                          <span style={{ fontWeight: 600 }}>
+                            {z.name} <span style={{ color: '#788278', fontWeight: 400 }}>({z.minBpm}–{z.maxBpm} bpm)</span>
+                          </span>
+                          <span style={{ fontWeight: 600 }}>{z.minutes} min ({z.pct}%)</span>
+                        </div>
+                        <div style={{ height: 8, borderRadius: 999, background: '#eef1ea', overflow: 'hidden' }}>
+                          <div style={{ width: `${z.pct}%`, height: '100%', background: z.color, borderRadius: 999 }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: RECOVERY & SLEEP */}
+            {activeTab === 'recovery' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+                <div className="stride-card">
+                  <div className="stride-card-head">
+                    <span>Readiness & Recovery</span>
+                    <Moon size={15} />
+                  </div>
+                  <div style={{ marginTop: 12 }}>
+                    <div className="stride-card-num" style={{ fontSize: 42 }}>{metrics.recoveryPct}%</div>
+                    <div style={{ fontSize: 13, color: '#525b52', marginTop: 6 }}>
+                      {metrics.recoveryPct === 0
+                        ? 'Log your sleep hours & morning HRV to calculate exact readiness.'
+                        : metrics.recoveryPct >= 75
+                          ? 'Primed for high-intensity intervals or tempo work.'
+                          : metrics.recoveryPct >= 50
+                            ? 'Moderate readiness — ideal for steady Zone 2 aerobic base.'
+                            : 'Low recovery — prioritize light walking, mobility, and sleep.'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="stride-card" style={{ gridColumn: 'span 2' }}>
+                  <div className="stride-card-head" style={{ marginBottom: 12 }}>
+                    <span>Update Sleep & Morning Biometrics</span>
+                    <span style={{ fontSize: 11, color: '#788278' }}>Recalculates Recovery % live</span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                      <span>Sleep Duration: <strong>{sleepHours} hrs</strong></span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="11"
+                        step="0.5"
+                        value={sleepHours}
+                        onChange={(e) =>
+                          onUpdateSleepRecovery({
+                            sleepHours: Number(e.target.value),
+                            hrvMs,
+                            restingHr,
+                          })
+                        }
                       />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#788278', marginTop: 8 }}>
-                      <span>Fastest: {avgPaceKmh > 0 ? '4:55' : '0:00'}</span>
-                      <span>Slowest: {avgPaceKmh > 0 ? '5:24' : '0:00'}</span>
-                    </div>
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                      <span>Morning HRV: <strong>{hrvMs} ms</strong></span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="140"
+                        step="2"
+                        value={hrvMs}
+                        onChange={(e) =>
+                          onUpdateSleepRecovery({
+                            sleepHours,
+                            hrvMs: Number(e.target.value),
+                            restingHr,
+                          })
+                        }
+                      />
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                      <span>Resting HR: <strong>{restingHr} bpm</strong></span>
+                      <input
+                        type="range"
+                        min="38"
+                        max="90"
+                        step="1"
+                        value={restingHr}
+                        onChange={(e) =>
+                          onUpdateSleepRecovery({
+                            sleepHours,
+                            hrvMs,
+                            restingHr: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: TRAINING LOAD */}
+            {activeTab === 'load' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+                <div className="stride-card">
+                  <div className="stride-card-head">
+                    <span>Acute Load (TRIMP)</span>
+                    <TrendingUp size={15} />
+                  </div>
+                  <div className="stride-card-num" style={{ marginTop: 10 }}>{metrics.acuteLoad}</div>
+                  <div style={{ fontSize: 12, color: '#788278', marginTop: 6 }}>
+                    Banister impulse across {workouts.length} logged session(s)
                   </div>
                 </div>
 
-                {/* Recovery */}
                 <div className="stride-card">
                   <div className="stride-card-head">
-                    <span>Recovery</span>
-                    <ArrowUpRight size={14} />
+                    <span>Chronic Baseline (28d)</span>
+                    <Activity size={15} />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
-                    <span className="stride-card-num">{recoveryPct}%</span>
-                    <span style={{ fontSize: 10.5, color: '#788278' }}>
-                      Sleep {telemetry.sleepHours}h · HRV {telemetry.hrvMs}
+                  <div className="stride-card-num" style={{ marginTop: 10 }}>{metrics.chronicLoad}</div>
+                  <div style={{ fontSize: 12, color: '#788278', marginTop: 6 }}>
+                    Daily Strain Score: <strong>{metrics.dailyStrain} / 21.0</strong>
+                  </div>
+                </div>
+
+                <div className="stride-card">
+                  <div className="stride-card-head">
+                    <span>Workload Ratio (ACWR)</span>
+                    <Zap size={15} />
+                  </div>
+                  <div className="stride-card-num" style={{ marginTop: 10 }}>{metrics.acwr}</div>
+                  <div style={{ fontSize: 12, color: '#525b52', marginTop: 6 }}>
+                    {metrics.acwr === 0
+                      ? 'No load yet (0.8–1.3 is optimal sweet spot).'
+                      : metrics.acwr <= 1.3
+                        ? 'Optimal Sweet Spot (Low injury risk)'
+                        : 'High Load Spike — schedule recovery'}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 5: RACE GOALS */}
+            {activeTab === 'goals' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+                <div className="stride-card">
+                  <div className="stride-card-head">
+                    <span>Select Race Target</span>
+                    <Target size={15} />
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                    {RACE_PRESETS.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setSelectedRaceId(r.id)}
+                        style={{
+                          border: 'none',
+                          borderRadius: 999,
+                          padding: '7px 13px',
+                          background: selectedRaceId === r.id ? '#d4f639' : '#f1f4ee',
+                          color: '#111411',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {r.label} ({r.distanceKm} km)
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRaceId('custom')}
+                      style={{
+                        border: 'none',
+                        borderRadius: 999,
+                        padding: '7px 13px',
+                        background: selectedRaceId === 'custom' ? '#d4f639' : '#f1f4ee',
+                        color: '#111411',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Custom ({goalKm} km)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="stride-card" style={{ gridColumn: 'span 2' }}>
+                  <div className="stride-card-head">
+                    <span>{selectedRaceId === 'custom' ? `Custom ${goalKm} km Goal` : activeRace.label} Progress</span>
+                    <span style={{ fontWeight: 700 }}>{raceProgressPct}% Complete</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, marginTop: 10, flexWrap: 'wrap' }}>
+                    <span className="stride-card-num">{metrics.totalDistanceKm.toFixed(2)} / {targetRaceKm} km</span>
+                    <span style={{ fontSize: 12.5, color: '#525b52' }}>
+                      Remaining: <strong>{remainingRaceKm} km</strong> · Est. Finish Time:{' '}
+                      <strong>{projectedFinishMin > 0 ? `${projectedFinishMin} min` : '0 min (need pace)'}</strong>
                     </span>
                   </div>
-                  <svg viewBox="0 0 180 42" style={{ width: '100%', height: 38, marginTop: 8 }}>
-                    <path
-                      d="M 4 24 Q 45 6, 90 22 T 176 20"
-                      fill="none"
-                      stroke="#d4f639"
-                      strokeWidth="2.5"
-                    />
-                    <path
-                      d="M 4 20 Q 45 36, 90 20 T 176 24"
-                      fill="none"
-                      stroke="#111411"
-                      strokeWidth="1.6"
-                    />
-                  </svg>
-                </div>
-              </div>
-
-              {/* 6. Focus Activity Score (Tall Right Card) */}
-              <div className="stride-card stride-card-tall">
-                <div>
-                  <div className="stride-card-head">
-                    <span>Focus Activity Score</span>
-                    <ArrowUpRight size={14} />
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 10 }}>
-                    <span className="stride-card-num">{focusScore}</span>
-                    <span style={{ fontSize: 11.5, color: '#788278' }}>Avg session {avgSessionMin} min</span>
+                  <div style={{ height: 10, borderRadius: 999, background: '#eef1ea', marginTop: 14, overflow: 'hidden' }}>
+                    <div style={{ width: `${raceProgressPct}%`, height: '100%', background: '#d4f639', borderRadius: 999 }} />
                   </div>
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 96, marginTop: 16 }}>
-                  {barHeights.map((h, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        flex: 1,
-                        height: focusScore > 0 ? `${h}%` : '8%',
-                        borderRadius: 999,
-                        background: i % 3 === 0 ? '#111411' : '#d4f639',
-                      }}
-                    />
-                  ))}
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#525b52', marginTop: 10 }}>
-                  <span>● Endurance</span>
-                  <span>{workouts.length} logged</span>
-                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -666,7 +906,7 @@ export default function StrideDashboard({
             boxShadow: '0 10px 28px rgba(17, 24, 17, 0.05)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
             <strong style={{ fontSize: 14 }}>Your Logged Fitness Sessions</strong>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <label style={{ fontSize: 12, color: '#525b52', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -706,7 +946,7 @@ export default function StrideDashboard({
 
           {workouts.length === 0 ? (
             <p style={{ margin: 0, fontSize: 13.5, color: '#788278' }}>
-              All metrics are reset to <strong>0</strong>. Click <strong>Start Live Tracking</strong> or <strong>+ Add Workout</strong> to begin tracking your fitness!
+              All metrics are reset to <strong>0</strong>. Select <strong>Walk</strong>, <strong>Run</strong>, or <strong>Cycle</strong> and click <strong>Start Live Tracking</strong> or <strong>+ Add Workout</strong>!
             </p>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
