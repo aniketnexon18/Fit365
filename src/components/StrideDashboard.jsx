@@ -65,8 +65,31 @@ export default function StrideDashboard({
   const [activeTab, setActiveTab] = useState('performance');
   const [showRoutes, setShowRoutes] = useState(true);
   const [showAlerts, setShowAlerts] = useState(true);
-  const [goalKm, setGoalKm] = useState(5);
+  const [goalKm, setGoalKm] = useState(() => {
+    try {
+      const savedGoal = Number(localStorage.getItem('fit365_daily_goal_km'));
+      return savedGoal >= 1 ? savedGoal : 5;
+    } catch {
+      return 5;
+    }
+  });
+  const [goalInput, setGoalInput] = useState(() => String(goalKm));
+  const [goalSavedMsg, setGoalSavedMsg] = useState('');
   const [selectedRaceId, setSelectedRaceId] = useState('5k');
+
+  const handleSaveDailyGoal = (e) => {
+    if (e) e.preventDefault();
+    const parsed = Math.min(200, Math.max(0.5, Number(goalInput) || 5));
+    setGoalKm(parsed);
+    setGoalInput(String(parsed));
+    try {
+      localStorage.setItem('fit365_daily_goal_km', String(parsed));
+    } catch {
+      // Ignore storage errors
+    }
+    setGoalSavedMsg('Saved!');
+    setTimeout(() => setGoalSavedMsg(''), 2000);
+  };
 
   const sleepHours = Number(telemetry.sleepHours || 0);
   const hrvMs = Number(telemetry.hrvMs || 0);
@@ -134,7 +157,7 @@ export default function StrideDashboard({
               !
             </span>
             <span
-              title="Total Website Visitors"
+              title="Total Signed-Up Users"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -149,7 +172,7 @@ export default function StrideDashboard({
               }}
             >
               <Users size={13} />
-              {Number(visitorCount || 1).toLocaleString()} Visitors
+              {Number(visitorCount || 1).toLocaleString()} Signed Up
             </span>
           </div>
 
@@ -362,6 +385,10 @@ export default function StrideDashboard({
                     {liveSpeedDisplay} km/h
                   </span>
                   <span className="stride-stat-chip">
+                    <Footprints size={13} />
+                    {Number(session.steps || 0).toLocaleString()} steps
+                  </span>
+                  <span className="stride-stat-chip">
                     <Heart size={13} />
                     {metrics.currentHr} bpm
                   </span>
@@ -469,6 +496,9 @@ export default function StrideDashboard({
                       {Number(session.distanceKm || 0).toFixed(2)}
                     </span>{' '}
                     <span style={{ fontSize: 12, opacity: 0.85 }}>km</span>
+                    <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>
+                      {Number(session.steps || 0).toLocaleString()} steps
+                    </div>
                   </div>
 
                   <div
@@ -949,23 +979,41 @@ export default function StrideDashboard({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
             <strong style={{ fontSize: 14 }}>Your Logged Fitness Sessions</strong>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <form onSubmit={handleSaveDailyGoal} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <label style={{ fontSize: 12, color: '#525b52', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 Daily Goal (km):
                 <input
                   type="number"
-                  min="1"
-                  max="100"
-                  value={goalKm}
-                  onChange={(e) => setGoalKm(Math.max(1, Number(e.target.value) || 5))}
+                  inputMode="decimal"
+                  min="0.5"
+                  max="200"
+                  step="0.5"
+                  value={goalInput}
+                  onChange={(e) => setGoalInput(e.target.value)}
                   style={{
-                    width: 58,
-                    padding: '4px 8px',
+                    width: 68,
+                    padding: '6px 8px',
                     borderRadius: 8,
-                    border: '1px solid rgba(17,20,17,0.14)',
+                    border: '1px solid rgba(17,20,17,0.18)',
+                    fontSize: 14,
                   }}
                 />
               </label>
+              <button
+                type="submit"
+                style={{
+                  border: '1px solid rgba(17,20,17,0.14)',
+                  borderRadius: 999,
+                  padding: '6px 12px',
+                  background: '#111411',
+                  color: '#d4f639',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {goalSavedMsg || 'Save Goal'}
+              </button>
               <button
                 type="button"
                 onClick={onOpenLogModal}
@@ -982,7 +1030,7 @@ export default function StrideDashboard({
               >
                 + Add Workout
               </button>
-            </div>
+            </form>
           </div>
 
           {workouts.length === 0 ? (
@@ -1027,7 +1075,10 @@ export default function StrideDashboard({
           }}
         >
           <span>FIT365 OS 3.1 // Personal Fitness Tracker</span>
-          <span style={{ fontWeight: 600, color: '#111411' }}>Developed in India</span>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontWeight: 600, color: '#111411' }}>Developed in India</div>
+            <div style={{ fontSize: 11.5, color: '#525b52', marginTop: 2 }}>Made by Aniket kr.</div>
+          </div>
         </footer>
       </div>
     </div>

@@ -35,6 +35,9 @@ export default function Footer({ onLaunchTracker, onJumpSection }) {
           <p className="font-mono" style={{ fontSize: 11, color: 'var(--volt-ink)', fontWeight: 600, margin: '6px 0 0' }}>
             Developed in India
           </p>
+          <p className="font-mono" style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
+            Made by Aniket kr.
+          </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>

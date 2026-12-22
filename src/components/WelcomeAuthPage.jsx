@@ -84,7 +84,7 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
           // Ignore storage errors
         }
 
-        onAuthenticated(data?.session || null, profile);
+        onAuthenticated(data?.session || null, profile, true);
         return;
       }
 
@@ -160,11 +160,11 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
           </div>
           <span
             className="font-mono"
-            title="Total Website Visitors"
+            title="Total Signed-Up Users"
             style={{ fontSize: 11, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}
           >
             <Users size={13} />
-            {Number(visitorCount || 1).toLocaleString()} Visitors
+            {Number(visitorCount || 1).toLocaleString()} Users
           </span>
         </div>
 
@@ -330,6 +330,9 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
               </div>
               <p className="font-mono" style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '10px 0 0' }}>
                 Developed in India
+              </p>
+              <p className="font-mono" style={{ fontSize: 10.5, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
+                Made by Aniket kr.
               </p>
             </div>
           </>

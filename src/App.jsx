@@ -19,7 +19,7 @@ import WelcomeAuthPage from './components/WelcomeAuthPage';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
-import { trackAndGetVisitorCount } from './utils/visitorCounter';
+import { getSignedUpUsersCount, incrementSignedUpUsersCount } from './utils/visitorCounter';
 import {
   ACTIVITY_MODES,
   computeExactCalories,
@@ -63,7 +63,9 @@ function createInitialSession(plan, mode = 'walk') {
     lastPosition: null,
     gpsPoints: [],
     lastMovedAt: 0,
+    targetDistanceKm: 0,
     distanceKm: 0,
+    steps: 0,
     calories: 0,
     laps: [],
   };
@@ -121,7 +123,7 @@ export default function App() {
   const showToast = (msg) => setToast(msg);
 
   useEffect(() => {
-    trackAndGetVisitorCount().then((count) => setVisitorCount(count));
+    getSignedUpUsersCount().then((count) => setVisitorCount(count));
   }, []);
 
   // Sync Supabase Auth session & load saved workouts for signed-in users
@@ -314,7 +316,8 @@ export default function App() {
                 lastMovedAt: isMoving ? now : prev.lastMovedAt,
                 currentSpeedKmh: liveSpeedKmh,
                 liveBpm: activeHr,
-                distanceKm: Number((prev.distanceKm + validDeltaKm).toFixed(4)),
+                distanceKm: prev.distanceKm,
+                targetDistanceKm: Number(((prev.targetDistanceKm || prev.distanceKm) + validDeltaKm).toFixed(4)),
                 calories: prev.calories + addedKcal,
               };
             });
@@ -365,8 +368,36 @@ export default function App() {
       });
     }, 1000);
 
+    // Smoothly step distance & footsteps 1-by-1 toward real GPS targetDistanceKm
+    const stepTicker = setInterval(() => {
+      setSession((prev) => {
+        const targetKm = Number(prev.targetDistanceKm || 0);
+        const currentKm = Number(prev.distanceKm || 0);
+        const strideKm = prev.activityMode === 'run' ? 0.00105 : 0.00076; // ~1.05m run, ~0.76m walk
+        const targetSteps = prev.activityMode === 'cycle' ? 0 : Math.floor(targetKm / strideKm);
+        const currentSteps = Number(prev.steps || 0);
+
+        if (currentKm >= targetKm && currentSteps >= targetSteps) {
+          return prev;
+        }
+
+        const gapKm = targetKm - currentKm;
+        // Smooth increment (at least 0.001 km = 1 meter per tick, never an instant jump)
+        const stepKm = gapKm > 0 ? Math.min(gapKm, Math.max(0.001, gapKm * 0.15)) : 0;
+        const nextKm = Number((currentKm + stepKm).toFixed(4));
+        const nextSteps = currentSteps < targetSteps ? currentSteps + 1 : currentSteps;
+
+        return {
+          ...prev,
+          distanceKm: nextKm,
+          steps: nextSteps,
+        };
+      });
+    }, 180);
+
     return () => {
       clearInterval(timer);
+      clearInterval(stepTicker);
       if (gpsWatchId !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
         navigator.geolocation.clearWatch(gpsWatchId);
       }
@@ -594,12 +625,15 @@ export default function App() {
     return (
       <>
         <WelcomeAuthPage
-          onAuthenticated={(newSession, profile) => {
+          onAuthenticated={(newSession, profile, isNewSignup) => {
             setTelemetry(ZERO_TELEMETRY);
             setWorkouts([]);
             setAuthSession(newSession);
             if (profile) {
               setActiveProfile(profile);
+            }
+            if (isNewSignup) {
+              incrementSignedUpUsersCount().then((c) => setVisitorCount(c));
             }
             setWelcomeDismissed(true);
             setViewMode('app');

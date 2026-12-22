@@ -72,7 +72,7 @@ export default function Navbar({
 
           <div className="voltra-nav-actions">
             <span
-              title="Total Website Visitors"
+              title="Total Signed-Up Users"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -86,7 +86,7 @@ export default function Navbar({
               }}
             >
               <Users size={13} />
-              {Number(visitorCount || 1).toLocaleString()}
+              {Number(visitorCount || 1).toLocaleString()} Users
             </span>
             <button
               type="button"

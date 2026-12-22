@@ -1,38 +1,49 @@
-const VISITOR_COUNT_KEY = 'fit365_visitor_count_cache';
-const VISITED_SESSION_KEY = 'fit365_session_counted';
+const SIGNUP_COUNT_KEY = 'fit365_signup_count_cache';
+const BASE_SIGNUPS = 3; // Seeded with existing registered users in Supabase
 
-export async function trackAndGetVisitorCount() {
-  let cached = 1;
+export async function getSignedUpUsersCount() {
+  let cached = BASE_SIGNUPS;
   try {
-    const raw = localStorage.getItem(VISITOR_COUNT_KEY);
-    if (raw) cached = Math.max(1, Number(raw) || 1);
+    const raw = localStorage.getItem(SIGNUP_COUNT_KEY);
+    if (raw) cached = Math.max(BASE_SIGNUPS, Number(raw) || BASE_SIGNUPS);
   } catch {
     // Ignore storage errors
   }
 
   try {
-    const alreadyCounted = sessionStorage.getItem(VISITED_SESSION_KEY) === '1';
-    const endpoint = alreadyCounted
-      ? 'https://api.counterapi.dev/v1/fit365-psi-vercel-app/visits'
-      : 'https://api.counterapi.dev/v1/fit365-psi-vercel-app/visits/up';
-
-    const res = await fetch(endpoint);
+    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups');
     if (res.ok) {
       const data = await res.json();
-      const count = Number(data?.count || data?.value || cached);
-      if (Number.isFinite(count) && count > 0) {
-        try {
-          sessionStorage.setItem(VISITED_SESSION_KEY, '1');
-          localStorage.setItem(VISITOR_COUNT_KEY, String(count));
-        } catch {
-          // Ignore storage errors
-        }
-        return count;
+      const count = Math.max(BASE_SIGNUPS, Number(data?.count || data?.value || 0) + BASE_SIGNUPS);
+      try {
+        localStorage.setItem(SIGNUP_COUNT_KEY, String(count));
+      } catch {
+        // Ignore storage errors
       }
+      return count;
     }
   } catch {
     // Fallback to cached count if offline
   }
 
   return cached;
+}
+
+export async function incrementSignedUpUsersCount() {
+  try {
+    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups/up');
+    if (res.ok) {
+      const data = await res.json();
+      const count = Math.max(BASE_SIGNUPS, Number(data?.count || data?.value || 0) + BASE_SIGNUPS);
+      try {
+        localStorage.setItem(SIGNUP_COUNT_KEY, String(count));
+      } catch {
+        // Ignore storage errors
+      }
+      return count;
+    }
+  } catch {
+    // Ignore network errors
+  }
+  return getSignedUpUsersCount();
 }
