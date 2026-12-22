@@ -267,18 +267,20 @@ export default function App() {
       gpsWatchId = navigator.geolocation.watchPosition(
         (pos) => {
           const { latitude, longitude, accuracy, speed } = pos.coords;
-          // Ignore low-accuracy cell/WiFi drift so sitting still never adds fake distance
-          if (accuracy && accuracy > 35) return;
+          const acc = accuracy || 50;
+          // Ignore very coarse IP-level jumps (> 200m)
+          if (acc > 200) return;
 
           const now = pos.timestamp || Date.now();
+          const minMoveKm = acc <= 35 ? 0.005 : 0.012;
 
           if (lastPos) {
             const dtSec = Math.max(0.5, (now - lastPosTime) / 1000);
             const deltaKm = haversineKm(lastPos.lat, lastPos.lng, latitude, longitude);
             const impliedSpeedKmh = (deltaKm / dtSec) * 3600;
 
-            // Require at least 5 meters of real movement and realistic human speed (1.0 - 55 km/h)
-            const isMoving = deltaKm >= 0.005 && impliedSpeedKmh >= 1.0 && impliedSpeedKmh <= 55;
+            // Require real movement above GPS noise threshold and realistic human speed (1.0 - 55 km/h)
+            const isMoving = deltaKm >= minMoveKm && impliedSpeedKmh >= 1.0 && impliedSpeedKmh <= 55;
             const validDeltaKm = isMoving ? deltaKm : 0;
             const liveSpeedKmh = isMoving
               ? typeof speed === 'number' && speed > 0.3
@@ -287,7 +289,6 @@ export default function App() {
               : 0;
 
             setSession((prev) => {
-              const modeCfg = ACTIVITY_MODES[prev.activityMode] || ACTIVITY_MODES.walk;
               const speedFactorMet = isMoving
                 ? Math.max(2.0, Math.min(14.0, liveSpeedKmh * 0.85))
                 : 1.2;
@@ -306,7 +307,7 @@ export default function App() {
                 ...prev,
                 gpsLocked: true,
                 locationStatus: 'granted',
-                lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(accuracy || 0) },
+                lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(acc) },
                 gpsPoints: isMoving
                   ? [...prev.gpsPoints.slice(-120), { lat: latitude, lng: longitude }]
                   : prev.gpsPoints,
@@ -322,7 +323,7 @@ export default function App() {
               ...prev,
               gpsLocked: true,
               locationStatus: 'granted',
-              lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(accuracy || 0) },
+              lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(acc) },
               gpsPoints: [{ lat: latitude, lng: longitude }],
               currentSpeedKmh: 0,
             }));
@@ -332,16 +333,19 @@ export default function App() {
           lastPosTime = now;
         },
         (err) => {
-          setSession((prev) => ({
-            ...prev,
-            isRunning: false,
-            gpsLocked: false,
-            locationStatus: err?.code === 1 ? 'denied' : 'unsupported',
-            currentSpeedKmh: 0,
-          }));
-          showToast('GPS signal lost or permission denied. Tracking paused.');
+          // Only stop tracking if permission is explicitly denied; ignore temporary timeouts
+          if (err?.code === 1) {
+            setSession((prev) => ({
+              ...prev,
+              isRunning: false,
+              gpsLocked: false,
+              locationStatus: 'denied',
+              currentSpeedKmh: 0,
+            }));
+            showToast('Location access blocked by browser. Allow Location in site settings.');
+          }
         },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
       );
     }
 
@@ -387,37 +391,52 @@ export default function App() {
     }
 
     setSession((s) => ({ ...s, locationStatus: 'requesting' }));
-    showToast('Requesting location permission for exact GPS tracking...');
+    showToast('Connecting to GPS location...');
+
+    const onLocationSuccess = (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      setSession((s) => ({
+        ...s,
+        isRunning: true,
+        gpsLocked: true,
+        locationStatus: 'granted',
+        lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(accuracy || 0) },
+        gpsPoints: [{ lat: latitude, lng: longitude }],
+        currentSpeedKmh: 0,
+        liveBpm: Number(telemetry.restingHr || 62),
+      }));
+      showToast('Location locked! Start moving to track exact distance.');
+    };
+
+    const onLocationFailure = (err) => {
+      setSession((s) => ({
+        ...s,
+        isRunning: false,
+        gpsLocked: false,
+        locationStatus: err?.code === 1 ? 'denied' : 'unsupported',
+      }));
+      showToast(
+        err?.code === 1
+          ? 'Browser blocked location. Tap the lock/site icon in your address bar → Allow Location.'
+          : 'Could not lock GPS signal. Check device location and try again.'
+      );
+    };
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        setSession((s) => ({
-          ...s,
-          isRunning: true,
-          gpsLocked: true,
-          locationStatus: 'granted',
-          lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(accuracy || 0) },
-          gpsPoints: [{ lat: latitude, lng: longitude }],
-          currentSpeedKmh: 0,
-          liveBpm: Number(telemetry.restingHr || 62),
-        }));
-        showToast('Location locked! Start moving to track exact distance.');
-      },
+      onLocationSuccess,
       (err) => {
-        setSession((s) => ({
-          ...s,
-          isRunning: false,
-          gpsLocked: false,
-          locationStatus: err?.code === 1 ? 'denied' : 'unsupported',
-        }));
-        showToast(
-          err?.code === 1
-            ? 'Location permission denied. Please allow GPS access to track distance.'
-            : 'Unable to determine your location. Check GPS and try again.'
+        if (err?.code === 1) {
+          onLocationFailure(err);
+          return;
+        }
+        // Retry with network/Wi-Fi location if high-accuracy hardware GPS timed out or is unavailable
+        navigator.geolocation.getCurrentPosition(
+          onLocationSuccess,
+          onLocationFailure,
+          { enableHighAccuracy: false, maximumAge: 30000, timeout: 15000 }
         );
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 8000 }
     );
   };
 
