@@ -852,6 +852,7 @@ export default function App() {
             setTelemetry(ZERO_TELEMETRY);
             setWorkouts([]);
             setActiveProfile(profile);
+            incrementSignedUpUsersCount().then((c) => setVisitorCount(c));
           }}
         />
       )}

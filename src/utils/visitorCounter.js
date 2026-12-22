@@ -1,5 +1,7 @@
+import { supabase } from '../lib/supabase';
+
 const SIGNUP_COUNT_KEY = 'fit365_signup_count_cache';
-const BASE_SIGNUPS = 3; // Seeded with existing registered users in Supabase
+const BASE_SIGNUPS = 3;
 
 export async function getSignedUpUsersCount() {
   let cached = BASE_SIGNUPS;
@@ -10,6 +12,25 @@ export async function getSignedUpUsersCount() {
     // Ignore storage errors
   }
 
+  // 1. Primary: Query exact signed-up user count directly from Supabase RPC
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.rpc('get_signed_up_users_count');
+      if (!error && typeof data === 'number' && data >= 0) {
+        const count = Math.max(1, data);
+        try {
+          localStorage.setItem(SIGNUP_COUNT_KEY, String(count));
+        } catch {
+          // Ignore storage errors
+        }
+        return count;
+      }
+    } catch {
+      // Fall through if RPC is not yet created
+    }
+  }
+
+  // 2. Fallback: Public counter if Supabase RPC has not been applied yet
   try {
     const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups');
     if (res.ok) {
@@ -23,13 +44,31 @@ export async function getSignedUpUsersCount() {
       return count;
     }
   } catch {
-    // Fallback to cached count if offline
+    // Ignore network errors
   }
 
   return cached;
 }
 
 export async function incrementSignedUpUsersCount() {
+  // Refresh directly from Supabase first
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.rpc('get_signed_up_users_count');
+      if (!error && typeof data === 'number' && data >= 0) {
+        const count = Math.max(1, data);
+        try {
+          localStorage.setItem(SIGNUP_COUNT_KEY, String(count));
+        } catch {
+          // Ignore storage errors
+        }
+        return count;
+      }
+    } catch {
+      // Fall through
+    }
+  }
+
   try {
     const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups/up');
     if (res.ok) {
@@ -45,5 +84,6 @@ export async function incrementSignedUpUsersCount() {
   } catch {
     // Ignore network errors
   }
+
   return getSignedUpUsersCount();
 }
