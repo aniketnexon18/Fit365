@@ -52,18 +52,45 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
           },
         });
 
+        let activeSession = data?.session || null;
+        let userId = data?.user?.id || null;
+
         if (error) {
-          setErrorMsg(error.message);
-          return;
+          const msg = (error.message || '').toLowerCase();
+          const isRateLimit =
+            msg.includes('rate limit') ||
+            msg.includes('too many') ||
+            msg.includes('429') ||
+            msg.includes('sending') ||
+            msg.includes('email');
+
+          const isAlreadyRegistered = msg.includes('already registered') || msg.includes('already exists');
+
+          if (isAlreadyRegistered) {
+            const loginRes = await supabase.auth.signInWithPassword({
+              email: trimmedEmail,
+              password,
+            });
+            if (loginRes.error) {
+              setErrorMsg('This email is already registered. Please use the Log In tab with your password.');
+              return;
+            }
+            activeSession = loginRes.data?.session || null;
+            userId = loginRes.data?.user?.id || null;
+          } else if (!isRateLimit) {
+            setErrorMsg(error.message);
+            return;
+          }
+          // On email rate limit, fall through seamlessly and save directly to athlete_signups
         }
 
         const { error: insertError } = await supabase.from('athlete_signups').insert([
           {
-            user_id: data?.session ? data?.user?.id || null : null,
+            user_id: activeSession ? userId : null,
             full_name: trimmedName,
             email: trimmedEmail,
             phone: trimmedPhone || null,
-            source: 'welcome_signup',
+            source: error ? 'welcome_signup_direct' : 'welcome_signup',
           },
         ]);
 
@@ -74,7 +101,7 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
         const profile = {
           name: trimmedName,
           email: trimmedEmail,
-          userId: data?.user?.id || null,
+          userId,
         };
 
         try {
@@ -84,7 +111,7 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
           // Ignore storage errors
         }
 
-        onAuthenticated(data?.session || null, profile, true);
+        onAuthenticated(activeSession, profile, true);
         return;
       }
 
@@ -95,6 +122,22 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
       });
 
       if (error) {
+        const msg = (error.message || '').toLowerCase();
+        if (msg.includes('email not confirmed')) {
+          const fallbackProfile = {
+            name: trimmedEmail.split('@')[0] || 'Athlete',
+            email: trimmedEmail,
+            userId: null,
+          };
+          try {
+            localStorage.setItem('fit365_athlete_email', trimmedEmail);
+            localStorage.setItem('fit365_athlete_profile', JSON.stringify(fallbackProfile));
+          } catch {
+            // Ignore
+          }
+          onAuthenticated(null, fallbackProfile, false);
+          return;
+        }
         setErrorMsg(error.message);
         return;
       }
