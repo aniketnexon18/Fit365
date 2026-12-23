@@ -17,6 +17,7 @@ import StrideDashboard from './components/StrideDashboard';
 import Footer from './components/Footer';
 import FeedbackSection from './components/FeedbackSection';
 import WelcomeAuthPage from './components/WelcomeAuthPage';
+import WelcomeSplashAndHero from './components/WelcomeSplashAndHero';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
@@ -112,6 +113,7 @@ export default function App() {
       return null;
     }
   });
+  const [showIntroWelcome, setShowIntroWelcome] = useState(true);
   const [welcomeDismissed, setWelcomeDismissed] = useState(() => {
     try {
       return sessionStorage.getItem('fit365_guest_mode') === '1';
@@ -624,6 +626,34 @@ export default function App() {
 
   const isSignedIn = Boolean(authSession || activeProfile);
 
+  const timeGreeting = getTimeGreeting();
+  const athleteName =
+    authSession?.user?.user_metadata?.full_name ||
+    activeProfile?.name ||
+    authSession?.user?.email?.split('@')[0] ||
+    activeProfile?.email?.split('@')[0] ||
+    'Athlete';
+
+  if (showIntroWelcome) {
+    return (
+      <WelcomeSplashAndHero
+        isSignedIn={isSignedIn}
+        athleteName={athleteName}
+        visitorCount={visitorCount}
+        onGetStarted={() => {
+          setShowIntroWelcome(false);
+          if (isSignedIn) {
+            setViewMode('app');
+          }
+        }}
+        onOpenLogin={() => {
+          setShowIntroWelcome(false);
+          setWelcomeDismissed(false);
+        }}
+      />
+    );
+  }
+
   if (!isSignedIn && !welcomeDismissed) {
     return (
       <>
@@ -639,6 +669,7 @@ export default function App() {
               incrementSignedUpUsersCount().then((c) => setVisitorCount(c));
             }
             setWelcomeDismissed(true);
+            setShowIntroWelcome(false);
             setViewMode('app');
             window.scrollTo({ top: 0, behavior: 'smooth' });
             showToast(`Welcome, ${profile?.name || 'Athlete'}! Fresh dashboard ready.`);
@@ -659,14 +690,6 @@ export default function App() {
       </>
     );
   }
-
-  const timeGreeting = getTimeGreeting();
-  const athleteName =
-    authSession?.user?.user_metadata?.full_name ||
-    activeProfile?.name ||
-    authSession?.user?.email?.split('@')[0] ||
-    activeProfile?.email?.split('@')[0] ||
-    'Athlete';
 
   return (
     <div>
