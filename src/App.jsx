@@ -92,7 +92,7 @@ export default function App() {
   const [workouts, setWorkouts] = useState(() =>
     hasProfileOnBoot ? [] : saved?.workouts || INITIAL_WORKOUT_LOG
   );
-  const [visitorCount, setVisitorCount] = useState(8);
+  const [visitorCount, setVisitorCount] = useState(9);
   const [wearables, setWearables] = useState(saved?.wearables || WEARABLE_DEVICES);
   const [isSwappedEasy, setIsSwappedEasy] = useState(saved?.isSwappedEasy || false);
 

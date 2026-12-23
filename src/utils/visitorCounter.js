@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 
-const SIGNUP_COUNT_KEY = 'fit365_signup_count_cache';
-const BASE_SIGNUPS = 8;
+const SIGNUP_COUNT_KEY = 'fit365_signup_count_cache_v2';
+const BASE_SIGNUPS = 9; // Current confirmed signed-up users across all devices
 
 function readCachedCount() {
   try {
@@ -36,9 +36,12 @@ export async function getSignedUpUsersCount() {
     }
   }
 
-  // 2. Also sync with shared counterapi fallback so count stays accurate across devices
+  // 2. Query shared counter with cache-busting so mobile browsers never show stale counts
   try {
-    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups_v3');
+    const res = await fetch(
+      `https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups_v3?_t=${Date.now()}`,
+      { cache: 'no-store' }
+    );
     if (res.ok) {
       const data = await res.json();
       const apiTotal = BASE_SIGNUPS + Number(data?.count || data?.value || 0);
@@ -55,9 +58,12 @@ export async function getSignedUpUsersCount() {
 export async function incrementSignedUpUsersCount() {
   let nextCount = readCachedCount() + 1;
 
-  // Increment shared counter 1-by-1
+  // Increment shared counter 1-by-1 with no-store so all devices see it immediately
   try {
-    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups_v3/up');
+    const res = await fetch(
+      `https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups_v3/up?_t=${Date.now()}`,
+      { cache: 'no-store' }
+    );
     if (res.ok) {
       const data = await res.json();
       const apiTotal = BASE_SIGNUPS + Number(data?.count || data?.value || 0);
@@ -67,7 +73,6 @@ export async function incrementSignedUpUsersCount() {
     // Ignore network errors
   }
 
-  // Check Supabase RPC as well
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc('get_signed_up_users_count');
@@ -98,7 +103,7 @@ export function subscribeToSignupCount(onUpdate) {
 
   const pollId = setInterval(() => {
     getSignedUpUsersCount().then(onUpdate);
-  }, 15000);
+  }, 10000);
 
   return () => {
     clearInterval(pollId);
