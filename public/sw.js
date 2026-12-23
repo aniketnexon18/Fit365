@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fit365-v2';
+const CACHE_NAME = 'fit365-v3';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -23,6 +23,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Never intercept or cache external API calls (Supabase, counters, etc.)
+  if (!event.request.url.startsWith(self.location.origin)) return;
+
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
   );

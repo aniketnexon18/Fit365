@@ -10,7 +10,7 @@ const MOTIVATIONAL_QUOTES = [
 export default function WelcomeSplashAndHero({
   isSignedIn,
   athleteName,
-  visitorCount = 8,
+  visitorCount = 9,
   onGetStarted,
   onOpenLogin,
 }) {
@@ -149,7 +149,7 @@ export default function WelcomeSplashAndHero({
             }}
           >
             <Users size={13} color="#d4f639" />
-            <span>{Number(visitorCount || 8).toLocaleString()} SIGNED UP</span>
+            <span>{Number(visitorCount || 9).toLocaleString()} SIGNED UP</span>
           </div>
 
           <div
