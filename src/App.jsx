@@ -15,11 +15,12 @@ import HowItWorksSection from './components/HowItWorksSection';
 import TrackerApp from './components/TrackerApp';
 import StrideDashboard from './components/StrideDashboard';
 import Footer from './components/Footer';
+import FeedbackSection from './components/FeedbackSection';
 import WelcomeAuthPage from './components/WelcomeAuthPage';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
-import { getSignedUpUsersCount, incrementSignedUpUsersCount } from './utils/visitorCounter';
+import { getSignedUpUsersCount, incrementSignedUpUsersCount, subscribeToSignupCount } from './utils/visitorCounter';
 import {
   ACTIVITY_MODES,
   computeExactCalories,
@@ -90,7 +91,7 @@ export default function App() {
   const [workouts, setWorkouts] = useState(() =>
     hasProfileOnBoot ? [] : saved?.workouts || INITIAL_WORKOUT_LOG
   );
-  const [visitorCount, setVisitorCount] = useState(1);
+  const [visitorCount, setVisitorCount] = useState(8);
   const [wearables, setWearables] = useState(saved?.wearables || WEARABLE_DEVICES);
   const [isSwappedEasy, setIsSwappedEasy] = useState(saved?.isSwappedEasy || false);
 
@@ -124,6 +125,8 @@ export default function App() {
 
   useEffect(() => {
     getSignedUpUsersCount().then((count) => setVisitorCount(count));
+    const unsubscribe = subscribeToSignupCount((count) => setVisitorCount(count));
+    return () => unsubscribe();
   }, []);
 
   // Sync Supabase Auth session & load saved workouts for signed-in users
@@ -777,6 +780,10 @@ export default function App() {
                 wearables={wearables}
                 onToggleWearable={handleToggleWearable}
               />
+
+              <div className="container" style={{ paddingBottom: 48 }}>
+                <FeedbackSection defaultName={isSignedIn ? athleteName : ''} />
+              </div>
 
               <Footer
                 onLaunchTracker={() => handleOpenAppTab('overview')}

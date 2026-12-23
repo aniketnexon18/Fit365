@@ -22,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { formatTimer } from '../utils/formatters';
+import FeedbackSection from './FeedbackSection';
 import {
   ACTIVITY_MODES,
   computeExactFitnessMetrics,
@@ -1059,6 +1060,9 @@ export default function StrideDashboard({
             </div>
           )}
         </div>
+
+        {/* Community Feedback Section */}
+        <FeedbackSection defaultName={athleteName} />
 
         {/* Footer */}
         <footer

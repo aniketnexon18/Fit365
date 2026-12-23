@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 
 const SIGNUP_COUNT_KEY = 'fit365_signup_count_cache';
-const BASE_SIGNUPS = 3;
+const BASE_SIGNUPS = 8; // Current confirmed signed-up users baseline
 
 export async function getSignedUpUsersCount() {
   let cached = BASE_SIGNUPS;
@@ -17,7 +17,7 @@ export async function getSignedUpUsersCount() {
     try {
       const { data, error } = await supabase.rpc('get_signed_up_users_count');
       if (!error && typeof data === 'number' && data >= 0) {
-        const count = Math.max(1, data);
+        const count = Math.max(BASE_SIGNUPS, data);
         try {
           localStorage.setItem(SIGNUP_COUNT_KEY, String(count));
         } catch {
@@ -30,9 +30,9 @@ export async function getSignedUpUsersCount() {
     }
   }
 
-  // 2. Fallback: Public counter if Supabase RPC has not been applied yet
+  // 2. Fallback: Shared counter seeded at BASE_SIGNUPS (8)
   try {
-    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups');
+    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups_v2');
     if (res.ok) {
       const data = await res.json();
       const count = Math.max(BASE_SIGNUPS, Number(data?.count || data?.value || 0) + BASE_SIGNUPS);
@@ -51,12 +51,11 @@ export async function getSignedUpUsersCount() {
 }
 
 export async function incrementSignedUpUsersCount() {
-  // Refresh directly from Supabase first
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc('get_signed_up_users_count');
       if (!error && typeof data === 'number' && data >= 0) {
-        const count = Math.max(1, data);
+        const count = Math.max(BASE_SIGNUPS, data);
         try {
           localStorage.setItem(SIGNUP_COUNT_KEY, String(count));
         } catch {
@@ -70,7 +69,7 @@ export async function incrementSignedUpUsersCount() {
   }
 
   try {
-    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups/up');
+    const res = await fetch('https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups_v2/up');
     if (res.ok) {
       const data = await res.json();
       const count = Math.max(BASE_SIGNUPS, Number(data?.count || data?.value || 0) + BASE_SIGNUPS);
@@ -86,4 +85,27 @@ export async function incrementSignedUpUsersCount() {
   }
 
   return getSignedUpUsersCount();
+}
+
+export function subscribeToSignupCount(onUpdate) {
+  if (!supabase) return () => {};
+  const channel = supabase
+    .channel('fit365-signup-count')
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'athlete_signups' },
+      () => {
+        getSignedUpUsersCount().then(onUpdate);
+      }
+    )
+    .subscribe();
+
+  const pollId = setInterval(() => {
+    getSignedUpUsersCount().then(onUpdate);
+  }, 20000);
+
+  return () => {
+    clearInterval(pollId);
+    supabase.removeChannel(channel);
+  };
 }
