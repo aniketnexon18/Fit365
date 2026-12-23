@@ -1,37 +1,46 @@
 import { supabase } from '../lib/supabase';
 
-const SIGNUP_COUNT_KEY = 'fit365_signup_count_cache_v3';
+const STATS_CACHE_KEY = 'fit365_site_stats_cache_v1';
+const VISIT_SESSION_KEY = 'fit365_visit_counted_v1';
+const BASE_VISITS = 18;
 const BASE_SIGNUPS = 9;
 
-function readCachedCount() {
+function readCachedStats() {
   try {
-    const raw = localStorage.getItem(SIGNUP_COUNT_KEY);
-    if (raw) return Math.max(BASE_SIGNUPS, Number(raw) || BASE_SIGNUPS);
+    const raw = localStorage.getItem(STATS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const visits = Math.max(BASE_VISITS, Number(parsed?.visits) || BASE_VISITS);
+      const signups = Math.max(BASE_SIGNUPS, Number(parsed?.signups) || BASE_SIGNUPS);
+      return { visits, signups, total: visits + signups };
+    }
   } catch {
     // Ignore storage errors
   }
-  return BASE_SIGNUPS;
+  return { visits: BASE_VISITS, signups: BASE_SIGNUPS, total: BASE_VISITS + BASE_SIGNUPS };
 }
 
-function writeCachedCount(count) {
+function writeCachedStats(visits, signups) {
+  const safeVisits = Math.max(BASE_VISITS, Number(visits) || BASE_VISITS);
+  const safeSignups = Math.max(BASE_SIGNUPS, Number(signups) || BASE_SIGNUPS);
+  const next = { visits: safeVisits, signups: safeSignups, total: safeVisits + safeSignups };
   try {
-    localStorage.setItem(SIGNUP_COUNT_KEY, String(count));
+    localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage errors
   }
+  return next;
 }
 
-async function fetchAbacus(action) {
+async function fetchAbacus(key, action = 'get', base = 0) {
   try {
     const res = await fetch(
-      `https://abacus.jasoncameron.dev/${action}/fit365-psi-vercel-app/signups_v3?_t=${Date.now()}`,
+      `https://abacus.jasoncameron.dev/${action}/fit365-psi-vercel-app/${key}?_t=${Date.now()}`,
       { cache: 'no-store' }
     );
     if (res.ok) {
       const data = await res.json();
-      if (typeof data?.value === 'number') {
-        return BASE_SIGNUPS + data.value;
-      }
+      if (typeof data?.value === 'number') return base + data.value;
     }
   } catch {
     // Ignore network errors
@@ -39,16 +48,16 @@ async function fetchAbacus(action) {
   return 0;
 }
 
-async function fetchCounterApi(suffix = '') {
+async function fetchCounterApi(key, suffix = '', base = 0) {
   try {
     const res = await fetch(
-      `https://api.counterapi.dev/v1/fit365-psi-vercel-app/signups_v3${suffix}?_t=${Date.now()}`,
+      `https://api.counterapi.dev/v1/fit365-psi-vercel-app/${key}${suffix}?_t=${Date.now()}`,
       { cache: 'no-store' }
     );
     if (res.ok) {
       const data = await res.json();
       const val = Number(data?.count ?? data?.value ?? 0);
-      if (Number.isFinite(val)) return BASE_SIGNUPS + val;
+      if (Number.isFinite(val)) return base + val;
     }
   } catch {
     // Ignore network errors
@@ -56,72 +65,107 @@ async function fetchCounterApi(suffix = '') {
   return 0;
 }
 
-export async function getSignedUpUsersCount() {
-  let bestCount = readCachedCount();
+export async function getSiteStats() {
+  const cached = readCachedStats();
+  let bestVisits = cached.visits;
+  let bestSignups = cached.signups;
 
-  // 1. Primary: Exact signed-up user count from Supabase RPC
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc('get_signed_up_users_count');
       if (!error && typeof data === 'number' && data >= 0) {
-        bestCount = Math.max(bestCount, data);
+        bestSignups = Math.max(bestSignups, data);
       }
     } catch {
       // RPC may not be installed yet
     }
   }
 
-  // 2. Shared global counters (works across all devices even before RPC is installed)
-  const [abacusCount, counterCount] = await Promise.all([
-    fetchAbacus('get'),
-    fetchCounterApi(''),
+  const [abacusVisits, counterVisits, abacusSignups, counterSignups] = await Promise.all([
+    fetchAbacus('visits_v1', 'get', BASE_VISITS),
+    fetchCounterApi('visits_v1', '', BASE_VISITS),
+    fetchAbacus('signups_v3', 'get', BASE_SIGNUPS),
+    fetchCounterApi('signups_v3', '', BASE_SIGNUPS),
   ]);
-  bestCount = Math.max(bestCount, abacusCount, counterCount);
 
-  writeCachedCount(bestCount);
-  return bestCount;
+  bestVisits = Math.max(bestVisits, abacusVisits, counterVisits);
+  bestSignups = Math.max(bestSignups, abacusSignups, counterSignups);
+
+  return writeCachedStats(bestVisits, bestSignups);
+}
+
+export async function recordSiteVisit() {
+  let alreadyCounted = false;
+  try {
+    alreadyCounted = sessionStorage.getItem(VISIT_SESSION_KEY) === '1';
+  } catch {
+    // Ignore storage errors
+  }
+
+  if (alreadyCounted) {
+    return getSiteStats();
+  }
+
+  try {
+    sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+
+  const cached = readCachedStats();
+  let bestVisits = cached.visits + 1;
+  writeCachedStats(bestVisits, cached.signups);
+
+  const [abacusVisits, counterVisits] = await Promise.all([
+    fetchAbacus('visits_v1', 'hit', BASE_VISITS),
+    fetchCounterApi('visits_v1', '/up', BASE_VISITS),
+  ]);
+
+  bestVisits = Math.max(bestVisits, abacusVisits, counterVisits);
+  const current = await getSiteStats();
+  return writeCachedStats(Math.max(bestVisits, current.visits), current.signups);
 }
 
 export async function incrementSignedUpUsersCount() {
-  let nextCount = readCachedCount() + 1;
-  writeCachedCount(nextCount);
+  const cached = readCachedStats();
+  let nextSignups = cached.signups + 1;
+  writeCachedStats(cached.visits, nextSignups);
 
-  const [abacusCount, counterCount] = await Promise.all([
-    fetchAbacus('hit'),
-    fetchCounterApi('/up'),
+  const [abacusSignups, counterSignups] = await Promise.all([
+    fetchAbacus('signups_v3', 'hit', BASE_SIGNUPS),
+    fetchCounterApi('signups_v3', '/up', BASE_SIGNUPS),
   ]);
-  nextCount = Math.max(nextCount, abacusCount, counterCount);
+  nextSignups = Math.max(nextSignups, abacusSignups, counterSignups);
 
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc('get_signed_up_users_count');
       if (!error && typeof data === 'number' && data >= 0) {
-        nextCount = Math.max(nextCount, data);
+        nextSignups = Math.max(nextSignups, data);
       }
     } catch {
       // Ignore
     }
   }
 
-  writeCachedCount(nextCount);
-  return nextCount;
+  return writeCachedStats(cached.visits, nextSignups);
 }
 
-export function subscribeToSignupCount(onUpdate) {
+export function subscribeToSiteStats(onUpdate) {
   if (!supabase) return () => {};
   const channel = supabase
-    .channel('fit365-signup-count')
+    .channel('fit365-site-stats')
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'athlete_signups' },
       () => {
-        getSignedUpUsersCount().then(onUpdate);
+        getSiteStats().then(onUpdate);
       }
     )
     .subscribe();
 
   const pollId = setInterval(() => {
-    getSignedUpUsersCount().then(onUpdate);
+    getSiteStats().then(onUpdate);
   }, 10000);
 
   return () => {

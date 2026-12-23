@@ -59,7 +59,7 @@ export default function StrideDashboard({
   onOpenLogModal,
   onDownloadApp,
   isAppInstalled,
-  visitorCount = 1,
+  siteStats = { visits: 18, signups: 9, total: 27 },
   onSignOut,
   onOpenOverview,
 }) {
@@ -158,22 +158,24 @@ export default function StrideDashboard({
               !
             </span>
             <span
-              title="Total Signed-Up Users"
+              title="Total Website Visits + Signed-Up / Logged-In Users"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                padding: '4px 11px',
+                padding: '5px 12px',
                 borderRadius: 999,
                 background: '#f1f4ee',
-                border: '1px solid rgba(17,20,17,0.08)',
+                border: '1px solid rgba(17,20,17,0.1)',
                 fontSize: 12,
                 fontWeight: 600,
                 color: '#111411',
               }}
             >
               <Users size={13} />
-              {Number(visitorCount || 1).toLocaleString()} Signed Up
+              <span>
+                <strong>{siteStats.total}</strong> Visitors ({siteStats.visits} Visits · {siteStats.signups} Signed Up)
+              </span>
             </span>
           </div>
 

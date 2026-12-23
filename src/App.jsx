@@ -21,7 +21,7 @@ import WelcomeSplashAndHero from './components/WelcomeSplashAndHero';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
-import { getSignedUpUsersCount, incrementSignedUpUsersCount, subscribeToSignupCount } from './utils/visitorCounter';
+import { incrementSignedUpUsersCount, recordSiteVisit, subscribeToSiteStats } from './utils/visitorCounter';
 import {
   ACTIVITY_MODES,
   computeExactCalories,
@@ -92,7 +92,7 @@ export default function App() {
   const [workouts, setWorkouts] = useState(() =>
     hasProfileOnBoot ? [] : saved?.workouts || INITIAL_WORKOUT_LOG
   );
-  const [visitorCount, setVisitorCount] = useState(9);
+  const [siteStats, setSiteStats] = useState({ visits: 18, signups: 9, total: 27 });
   const [wearables, setWearables] = useState(saved?.wearables || WEARABLE_DEVICES);
   const [isSwappedEasy, setIsSwappedEasy] = useState(saved?.isSwappedEasy || false);
 
@@ -126,8 +126,8 @@ export default function App() {
   const showToast = (msg) => setToast(msg);
 
   useEffect(() => {
-    getSignedUpUsersCount().then((count) => setVisitorCount(count));
-    const unsubscribe = subscribeToSignupCount((count) => setVisitorCount(count));
+    recordSiteVisit().then((stats) => setSiteStats(stats));
+    const unsubscribe = subscribeToSiteStats((stats) => setSiteStats(stats));
     return () => unsubscribe();
   }, []);
 
@@ -639,7 +639,7 @@ export default function App() {
       <WelcomeSplashAndHero
         isSignedIn={isSignedIn}
         athleteName={athleteName}
-        visitorCount={visitorCount}
+        siteStats={siteStats}
         onGetStarted={() => {
           setShowIntroWelcome(false);
           if (isSignedIn) {
@@ -666,7 +666,7 @@ export default function App() {
               setActiveProfile(profile);
             }
             if (isNewSignup) {
-              incrementSignedUpUsersCount().then((c) => setVisitorCount(c));
+              incrementSignedUpUsersCount().then((stats) => setSiteStats(stats));
             }
             setWelcomeDismissed(true);
             setShowIntroWelcome(false);
@@ -684,7 +684,7 @@ export default function App() {
           }}
           onDownloadApp={triggerInstall}
           isAppInstalled={isInstalled}
-          visitorCount={visitorCount}
+          siteStats={siteStats}
         />
         {showGuideModal && <InstallAppModal onClose={() => setShowGuideModal(false)} />}
       </>
@@ -719,7 +719,7 @@ export default function App() {
           onOpenLogModal={() => setLogModalOpen(true)}
           onDownloadApp={triggerInstall}
           isAppInstalled={isInstalled}
-          visitorCount={visitorCount}
+          siteStats={siteStats}
           onSignOut={handleSignOut}
           onOpenOverview={() => setViewMode('landing')}
         />
@@ -735,7 +735,7 @@ export default function App() {
             onOpenGetFit365={() => setGetFit365Open(true)}
             onDownloadApp={triggerInstall}
             isAppInstalled={isInstalled}
-            visitorCount={visitorCount}
+            siteStats={siteStats}
             onOpenAuth={() => setWelcomeDismissed(false)}
             onSignOut={handleSignOut}
             user={isSignedIn ? { email: activeProfile?.email || authSession?.user?.email, name: athleteName } : null}
@@ -882,7 +882,7 @@ export default function App() {
             setTelemetry(ZERO_TELEMETRY);
             setWorkouts([]);
             setActiveProfile(profile);
-            incrementSignedUpUsersCount().then((c) => setVisitorCount(c));
+            incrementSignedUpUsersCount().then((stats) => setSiteStats(stats));
           }}
         />
       )}

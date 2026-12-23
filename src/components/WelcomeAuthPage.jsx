@@ -14,7 +14,7 @@ const inputStyle = {
   boxSizing: 'border-box',
 };
 
-export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDownloadApp, isAppInstalled, visitorCount = 1 }) {
+export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDownloadApp, isAppInstalled, siteStats = { visits: 18, signups: 9, total: 27 } }) {
   const [mode, setMode] = useState('signup'); // 'signup' | 'login'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -160,11 +160,11 @@ export default function WelcomeAuthPage({ onAuthenticated, onContinueGuest, onDo
           </div>
           <span
             className="font-mono"
-            title="Total Signed-Up Users"
-            style={{ fontSize: 11, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}
+            title="Total Website Visits + Signed-Up Users"
+            style={{ fontSize: 10.5, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}
           >
             <Users size={13} />
-            {Number(visitorCount || 1).toLocaleString()} Users
+            {siteStats.total} Visitors ({siteStats.visits} Visits · {siteStats.signups} Signed Up)
           </span>
         </div>
 

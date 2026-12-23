@@ -16,7 +16,7 @@ export default function Navbar({
   onOpenGetFit365,
   onDownloadApp,
   isAppInstalled,
-  visitorCount = 1,
+  siteStats = { visits: 18, signups: 9, total: 27 },
   onOpenAuth,
   onSignOut,
   user,
@@ -72,7 +72,7 @@ export default function Navbar({
 
           <div className="voltra-nav-actions">
             <span
-              title="Total Signed-Up Users"
+              title="Total Website Visits + Signed-Up Users"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -86,7 +86,7 @@ export default function Navbar({
               }}
             >
               <Users size={13} />
-              {Number(visitorCount || 1).toLocaleString()} Users
+              {siteStats.total} ({siteStats.visits} Visits · {siteStats.signups} Signed Up)
             </span>
             <button
               type="button"
