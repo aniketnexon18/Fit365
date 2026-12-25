@@ -332,6 +332,8 @@ export default function App() {
             const validDeltaKm = isMoving ? deltaKm : 0;
             if (isMoving) {
               lastGpsMoveAt = now;
+              lastPos = { lat: latitude, lng: longitude };
+              lastPosTime = now;
             }
             const liveSpeedKmh = isMoving
               ? typeof speed === 'number' && speed > 0.3
@@ -358,7 +360,9 @@ export default function App() {
                 ...prev,
                 gpsLocked: true,
                 locationStatus: 'granted',
-                lastPosition: { lat: latitude, lng: longitude, accuracy: Math.round(acc) },
+                lastPosition: isMoving
+                  ? { lat: latitude, lng: longitude, accuracy: Math.round(acc) }
+                  : prev.lastPosition,
                 gpsPoints: isMoving
                   ? [...prev.gpsPoints.slice(-120), { lat: latitude, lng: longitude }]
                   : prev.gpsPoints,
@@ -371,6 +375,8 @@ export default function App() {
               };
             });
           } else {
+            lastPos = { lat: latitude, lng: longitude };
+            lastPosTime = now;
             setSession((prev) => ({
               ...prev,
               gpsLocked: true,
@@ -380,9 +386,6 @@ export default function App() {
               currentSpeedKmh: 0,
             }));
           }
-
-          lastPos = { lat: latitude, lng: longitude };
-          lastPosTime = now;
         },
         (err) => {
           // Keep indoor step pedometer running even if GPS times out
@@ -430,7 +433,7 @@ export default function App() {
         const gapKm = targetKm - currentKm;
         const stepKm = gapKm > 0 ? Math.min(gapKm, Math.max(0.001, gapKm * 0.15)) : 0;
         const nextKm = Number((currentKm + stepKm).toFixed(4));
-        const nextSteps = Math.max(currentSteps, gpsSteps);
+        const nextSteps = currentSteps < gpsSteps ? currentSteps + 1 : currentSteps;
 
         return {
           ...prev,
