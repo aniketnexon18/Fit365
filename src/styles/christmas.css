@@ -1,0 +1,65 @@
+/* 3-Day Christmas Holiday Theme Overlay (Dec 25 – Dec 27, 2026) */
+.christmas-theme .stride-page {
+  background: linear-gradient(180deg, #e3ece2 0%, #eef3ec 40%, #f7f4ef 100%);
+}
+
+.christmas-theme .stride-welcome-bar {
+  border-color: rgba(200, 30, 43, 0.22);
+  box-shadow: 0 8px 24px rgba(20, 83, 45, 0.08);
+}
+
+.christmas-theme .stride-hero-frame {
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 24px 60px rgba(20, 83, 45, 0.18);
+}
+
+.christmas-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  background: linear-gradient(90deg, #14532d 0%, #b91c1c 50%, #14532d 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.christmas-snow-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+.christmas-flake {
+  position: absolute;
+  top: -24px;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 4px rgba(17, 24, 17, 0.25);
+  user-select: none;
+  animation-name: christmasSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes christmasSnowFall {
+  0% {
+    transform: translateY(-20px) translateX(0px) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  90% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(105vh) translateX(28px) rotate(180deg);
+    opacity: 0;
+  }
+}

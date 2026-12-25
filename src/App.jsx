@@ -18,6 +18,8 @@ import Footer from './components/Footer';
 import FeedbackSection from './components/FeedbackSection';
 import WelcomeAuthPage from './components/WelcomeAuthPage';
 import WelcomeSplashAndHero from './components/WelcomeSplashAndHero';
+import { ChristmasBanner, ChristmasSnowfall } from './components/ChristmasOverlay';
+import { isChristmasThemeActive } from './utils/christmasTheme';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
@@ -92,7 +94,7 @@ export default function App() {
   const [workouts, setWorkouts] = useState(() =>
     hasProfileOnBoot ? [] : saved?.workouts || INITIAL_WORKOUT_LOG
   );
-  const [siteStats, setSiteStats] = useState({ visits: 18, signups: 9, total: 27 });
+  const [siteStats, setSiteStats] = useState({ visits: 18, signups: 0, total: 18 });
   const [wearables, setWearables] = useState(saved?.wearables || WEARABLE_DEVICES);
   const [isSwappedEasy, setIsSwappedEasy] = useState(saved?.isSwappedEasy || false);
 
@@ -625,6 +627,7 @@ export default function App() {
   }
 
   const isSignedIn = Boolean(authSession || activeProfile);
+  const christmasActive = isChristmasThemeActive();
 
   const timeGreeting = getTimeGreeting();
   const athleteName =
@@ -636,27 +639,33 @@ export default function App() {
 
   if (showIntroWelcome) {
     return (
-      <WelcomeSplashAndHero
-        isSignedIn={isSignedIn}
-        athleteName={athleteName}
-        siteStats={siteStats}
-        onGetStarted={() => {
-          setShowIntroWelcome(false);
-          if (isSignedIn) {
-            setViewMode('app');
-          }
-        }}
-        onOpenLogin={() => {
-          setShowIntroWelcome(false);
-          setWelcomeDismissed(false);
-        }}
-      />
+      <div className={christmasActive ? 'christmas-theme' : ''}>
+        {christmasActive && <ChristmasSnowfall />}
+        {christmasActive && <ChristmasBanner />}
+        <WelcomeSplashAndHero
+          isSignedIn={isSignedIn}
+          athleteName={athleteName}
+          siteStats={siteStats}
+          onGetStarted={() => {
+            setShowIntroWelcome(false);
+            if (isSignedIn) {
+              setViewMode('app');
+            }
+          }}
+          onOpenLogin={() => {
+            setShowIntroWelcome(false);
+            setWelcomeDismissed(false);
+          }}
+        />
+      </div>
     );
   }
 
   if (!isSignedIn && !welcomeDismissed) {
     return (
-      <>
+      <div className={christmasActive ? 'christmas-theme' : ''}>
+        {christmasActive && <ChristmasSnowfall />}
+        {christmasActive && <ChristmasBanner />}
         <WelcomeAuthPage
           onAuthenticated={(newSession, profile, isNewSignup) => {
             setTelemetry(ZERO_TELEMETRY);
@@ -687,12 +696,14 @@ export default function App() {
           siteStats={siteStats}
         />
         {showGuideModal && <InstallAppModal onClose={() => setShowGuideModal(false)} />}
-      </>
+      </div>
     );
   }
 
   return (
-    <div>
+    <div className={christmasActive ? 'christmas-theme' : ''}>
+      {christmasActive && <ChristmasSnowfall />}
+      {christmasActive && <ChristmasBanner />}
       {viewMode === 'app' && isSignedIn ? (
         <StrideDashboard
           athleteName={athleteName}
@@ -720,6 +731,15 @@ export default function App() {
           onDownloadApp={triggerInstall}
           isAppInstalled={isInstalled}
           siteStats={siteStats}
+          accessToken={authSession?.access_token || null}
+          onSyncSignupCount={({ totalRegistrations, uniqueAthletes }) =>
+            setSiteStats((prev) => ({
+              ...prev,
+              signups: totalRegistrations,
+              uniqueAthletes,
+              total: prev.visits + totalRegistrations,
+            }))
+          }
           onSignOut={handleSignOut}
           onOpenOverview={() => setViewMode('landing')}
         />

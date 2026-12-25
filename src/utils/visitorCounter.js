@@ -1,9 +1,8 @@
 import { supabase } from '../lib/supabase';
 
-const STATS_CACHE_KEY = 'fit365_site_stats_cache_v1';
+const STATS_CACHE_KEY = 'fit365_site_stats_cache_v2';
 const VISIT_SESSION_KEY = 'fit365_visit_counted_v1';
 const BASE_VISITS = 18;
-const BASE_SIGNUPS = 9;
 
 function readCachedStats() {
   try {
@@ -11,19 +10,26 @@ function readCachedStats() {
     if (raw) {
       const parsed = JSON.parse(raw);
       const visits = Math.max(BASE_VISITS, Number(parsed?.visits) || BASE_VISITS);
-      const signups = Math.max(BASE_SIGNUPS, Number(parsed?.signups) || BASE_SIGNUPS);
-      return { visits, signups, total: visits + signups };
+      const signups = Math.max(0, Number(parsed?.signups) || 0);
+      const uniqueAthletes = Math.max(0, Number(parsed?.uniqueAthletes) || 0);
+      return { visits, signups, uniqueAthletes, total: visits + signups };
     }
   } catch {
     // Ignore storage errors
   }
-  return { visits: BASE_VISITS, signups: BASE_SIGNUPS, total: BASE_VISITS + BASE_SIGNUPS };
+  return { visits: BASE_VISITS, signups: 0, uniqueAthletes: 0, total: BASE_VISITS };
 }
 
-function writeCachedStats(visits, signups) {
+function writeCachedStats(visits, signups, uniqueAthletes = 0) {
   const safeVisits = Math.max(BASE_VISITS, Number(visits) || BASE_VISITS);
-  const safeSignups = Math.max(BASE_SIGNUPS, Number(signups) || BASE_SIGNUPS);
-  const next = { visits: safeVisits, signups: safeSignups, total: safeVisits + safeSignups };
+  const safeSignups = Math.max(0, Number(signups) || 0);
+  const safeUnique = Math.max(0, Number(uniqueAthletes) || 0);
+  const next = {
+    visits: safeVisits,
+    signups: safeSignups,
+    uniqueAthletes: safeUnique,
+    total: safeVisits + safeSignups,
+  };
   try {
     localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(next));
   } catch {
@@ -68,30 +74,46 @@ async function fetchCounterApi(key, suffix = '', base = 0) {
 export async function getSiteStats() {
   const cached = readCachedStats();
   let bestVisits = cached.visits;
-  let bestSignups = cached.signups;
+  let exactSignups = cached.signups;
+  let exactUnique = cached.uniqueAthletes || 0;
+  let gotSupabaseCount = false;
 
+  // 1. Primary authoritative source: exact Total Registrations & Unique Athletes from Supabase
   if (supabase) {
     try {
-      const { data, error } = await supabase.rpc('get_signed_up_users_count');
-      if (!error && typeof data === 'number' && data >= 0) {
-        bestSignups = Math.max(bestSignups, data);
+      const { data: statsData, error: statsErr } = await supabase.rpc('get_registration_stats');
+      if (!statsErr && statsData && typeof statsData.total_registrations === 'number') {
+        exactSignups = statsData.total_registrations;
+        exactUnique = Number(statsData.unique_athletes ?? 0);
+        gotSupabaseCount = true;
+      } else {
+        const { data, error } = await supabase.rpc('get_signed_up_users_count');
+        if (!error && typeof data === 'number' && data >= 0) {
+          exactSignups = data;
+          gotSupabaseCount = true;
+        }
       }
     } catch {
       // RPC may not be installed yet
     }
   }
 
-  const [abacusVisits, counterVisits, abacusSignups, counterSignups] = await Promise.all([
+  const [abacusVisits, counterVisits] = await Promise.all([
     fetchAbacus('visits_v1', 'get', BASE_VISITS),
     fetchCounterApi('visits_v1', '', BASE_VISITS),
-    fetchAbacus('signups_v3', 'get', BASE_SIGNUPS),
-    fetchCounterApi('signups_v3', '', BASE_SIGNUPS),
   ]);
 
   bestVisits = Math.max(bestVisits, abacusVisits, counterVisits);
-  bestSignups = Math.max(bestSignups, abacusSignups, counterSignups);
 
-  return writeCachedStats(bestVisits, bestSignups);
+  if (!gotSupabaseCount) {
+    const [abacusSignups, counterSignups] = await Promise.all([
+      fetchAbacus('signups_v3', 'get', 9),
+      fetchCounterApi('signups_v3', '', 9),
+    ]);
+    exactSignups = Math.max(exactSignups, abacusSignups, counterSignups);
+  }
+
+  return writeCachedStats(bestVisits, exactSignups, exactUnique);
 }
 
 export async function recordSiteVisit() {
@@ -129,24 +151,23 @@ export async function recordSiteVisit() {
 export async function incrementSignedUpUsersCount() {
   const cached = readCachedStats();
   let nextSignups = cached.signups + 1;
-  writeCachedStats(cached.visits, nextSignups);
-
-  const [abacusSignups, counterSignups] = await Promise.all([
-    fetchAbacus('signups_v3', 'hit', BASE_SIGNUPS),
-    fetchCounterApi('signups_v3', '/up', BASE_SIGNUPS),
-  ]);
-  nextSignups = Math.max(nextSignups, abacusSignups, counterSignups);
 
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc('get_signed_up_users_count');
       if (!error && typeof data === 'number' && data >= 0) {
-        nextSignups = Math.max(nextSignups, data);
+        return writeCachedStats(cached.visits, data);
       }
     } catch {
-      // Ignore
+      // Fall through
     }
   }
+
+  const [abacusSignups, counterSignups] = await Promise.all([
+    fetchAbacus('signups_v3', 'hit', 9),
+    fetchCounterApi('signups_v3', '/up', 9),
+  ]);
+  nextSignups = Math.max(nextSignups, abacusSignups, counterSignups);
 
   return writeCachedStats(cached.visits, nextSignups);
 }

@@ -1,20 +1,33 @@
--- 1. Live Signed-Up Users Count RPC (safe integer only, no emails/phones exposed)
+-- 1. Exact Registration Stats RPC (Total Registrations + Unique Athletes, safe integers only)
+create or replace function public.get_registration_stats()
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'total_registrations', (select count(*)::integer from public.athlete_signups),
+    'unique_athletes', (select count(distinct lower(trim(email)))::integer from public.athlete_signups where email is not null and trim(email) <> '')
+  );
+$$;
+
+revoke all on function public.get_registration_stats() from public;
+grant execute on function public.get_registration_stats() to anon, authenticated;
+
+-- 2. Backwards-compatible count RPC
 create or replace function public.get_signed_up_users_count()
 returns integer
 language sql
 security definer
 set search_path = ''
 as $$
-  select greatest(
-    (select count(*)::integer from auth.users),
-    (select count(*)::integer from public.athlete_signups)
-  );
+  select count(*)::integer from public.athlete_signups;
 $$;
 
 revoke all on function public.get_signed_up_users_count() from public;
 grant execute on function public.get_signed_up_users_count() to anon, authenticated;
 
--- 2. Public Feedback Table (anyone can submit and read feedback)
+-- 3. Public Feedback Table (anyone can submit and read feedback)
 create table if not exists public.site_feedback (
   id uuid primary key default gen_random_uuid(),
   author_name text not null check (char_length(trim(author_name)) between 1 and 80),

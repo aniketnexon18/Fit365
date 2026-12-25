@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { formatTimer } from '../utils/formatters';
 import FeedbackSection from './FeedbackSection';
+import AdminAthletesPanel from './AdminAthletesPanel';
 import {
   ACTIVITY_MODES,
   computeExactFitnessMetrics,
@@ -59,7 +60,9 @@ export default function StrideDashboard({
   onOpenLogModal,
   onDownloadApp,
   isAppInstalled,
-  siteStats = { visits: 18, signups: 9, total: 27 },
+  siteStats = { visits: 18, signups: 0, total: 18 },
+  accessToken = null,
+  onSyncSignupCount,
   onSignOut,
   onOpenOverview,
 }) {
@@ -174,7 +177,7 @@ export default function StrideDashboard({
             >
               <Users size={13} />
               <span>
-                <strong>{siteStats.total}</strong> Visitors ({siteStats.visits} Visits · {siteStats.signups} Signed Up)
+                <strong>{siteStats.total}</strong> Visitors ({siteStats.visits} Visits · {siteStats.signups} Registrations{siteStats.uniqueAthletes ? ` · ${siteStats.uniqueAthletes} Unique` : ''})
               </span>
             </span>
           </div>
@@ -1062,6 +1065,12 @@ export default function StrideDashboard({
             </div>
           )}
         </div>
+
+        {/* Registered Athletes Directory (Authorized Admin Only) */}
+        <AdminAthletesPanel
+          accessToken={accessToken}
+          onTotalCountSync={onSyncSignupCount}
+        />
 
         {/* Community Feedback Section */}
         <FeedbackSection defaultName={athleteName} />
