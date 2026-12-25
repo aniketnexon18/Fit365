@@ -427,13 +427,13 @@ export default function StrideDashboard({
                   ))}
                   <span style={{ fontSize: 11.5, marginLeft: 6, opacity: 0.9 }}>
                     {modeCfg.label} ·{' '}
-                    {session.locationStatus === 'denied'
-                      ? 'Location Denied (Allow GPS)'
-                      : session.isRunning
-                        ? session.currentSpeedKmh > 0
-                          ? `GPS Moving (${session.currentSpeedKmh} km/h)`
-                          : 'GPS Locked · Stationary (0.0 km/h)'
-                        : 'Ready · Allow GPS to Track'}
+                    {session.isRunning
+                      ? session.currentSpeedKmh > 0
+                        ? `${session.gpsLocked ? 'GPS' : 'Step Sensor'} Moving (${session.currentSpeedKmh} km/h)`
+                        : `${session.gpsLocked ? 'GPS + Step Sensor' : 'Indoor Step Sensor'} · Stationary (0.0 km/h)`
+                      : session.locationStatus === 'denied'
+                        ? 'Indoor Step Sensor Ready (GPS Off)'
+                        : 'Ready · Tap Start Live Tracking'}
                   </span>
                 </div>
               </div>

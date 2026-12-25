@@ -23,7 +23,8 @@ import { isChristmasThemeActive } from './utils/christmasTheme';
 import { GetFit365Modal, LogWorkoutModal, InstallAppModal } from './components/VoltraModals';
 import { supabase } from './lib/supabase';
 import { useInstallApp } from './hooks/useInstallApp';
-import { incrementSignedUpUsersCount, recordSiteVisit, subscribeToSiteStats } from './utils/visitorCounter';
+import { getSiteStats, incrementSignedUpUsersCount, recordSiteVisit, subscribeToSiteStats } from './utils/visitorCounter';
+import { requestMotionPermission, startStepPedometer } from './utils/stepPedometer';
 import {
   ACTIVITY_MODES,
   computeExactCalories,
@@ -264,13 +265,51 @@ export default function App() {
     }
   }, [telemetry, workouts, wearables, isSwappedEasy]);
 
-  // Live Workout Session Timer + Strict Real GPS Tracking (0 distance when stationary)
+  // Live Workout Session Timer + Real GPS + Indoor/Outdoor Accelerometer Step Pedometer
   useEffect(() => {
     if (!session.isRunning) return undefined;
 
     let lastPos = session.lastPosition;
     let lastPosTime = Date.now();
+    let lastGpsMoveAt = 0;
     let gpsWatchId = null;
+
+    const stopPedometer = startStepPedometer(({ cadenceSpm, timestamp }) => {
+      setSession((prev) => {
+        if (prev.activityMode === 'cycle' || prev.activityMode === 'rest') {
+          return prev;
+        }
+        const strideKm = prev.activityMode === 'run' ? 0.00105 : 0.00076;
+        const speedKmh = Number(Math.min(18, Math.max(1.8, cadenceSpm * strideKm * 60)).toFixed(1));
+        const activeHr = Math.min(185, Math.max(82, Math.round(70 + speedKmh * 7.5)));
+        const stepHours = 1 / Math.max(60, cadenceSpm * 60);
+        const stepKcal = computeExactCalories({
+          met: prev.activityMode === 'run' ? 9.0 : 3.8,
+          durationMin: stepHours * 60,
+          avgHr: activeHr,
+        });
+
+        // If GPS hasn't logged a move in the last 4s (e.g. walking indoors), advance distance from real steps
+        const gpsMovedRecently = lastGpsMoveAt > 0 && timestamp - lastGpsMoveAt < 4000;
+        const nextTargetKm = gpsMovedRecently
+          ? prev.targetDistanceKm
+          : Number(((prev.targetDistanceKm || prev.distanceKm) + strideKm).toFixed(4));
+        const nextDistKm = gpsMovedRecently
+          ? prev.distanceKm
+          : Number((prev.distanceKm + strideKm).toFixed(4));
+
+        return {
+          ...prev,
+          steps: Number(prev.steps || 0) + 1,
+          lastMovedAt: timestamp,
+          currentSpeedKmh: speedKmh,
+          liveBpm: activeHr,
+          targetDistanceKm: nextTargetKm,
+          distanceKm: nextDistKm,
+          calories: prev.calories + stepKcal,
+        };
+      });
+    });
 
     if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
       gpsWatchId = navigator.geolocation.watchPosition(
@@ -291,6 +330,9 @@ export default function App() {
             // Require real movement above GPS noise threshold and realistic human speed (1.0 - 55 km/h)
             const isMoving = deltaKm >= minMoveKm && impliedSpeedKmh >= 1.0 && impliedSpeedKmh <= 55;
             const validDeltaKm = isMoving ? deltaKm : 0;
+            if (isMoving) {
+              lastGpsMoveAt = now;
+            }
             const liveSpeedKmh = isMoving
               ? typeof speed === 'number' && speed > 0.3
                 ? Number((speed * 3.6).toFixed(1))
@@ -321,8 +363,8 @@ export default function App() {
                   ? [...prev.gpsPoints.slice(-120), { lat: latitude, lng: longitude }]
                   : prev.gpsPoints,
                 lastMovedAt: isMoving ? now : prev.lastMovedAt,
-                currentSpeedKmh: liveSpeedKmh,
-                liveBpm: activeHr,
+                currentSpeedKmh: isMoving ? liveSpeedKmh : prev.currentSpeedKmh,
+                liveBpm: isMoving ? activeHr : prev.liveBpm,
                 distanceKm: prev.distanceKm,
                 targetDistanceKm: Number(((prev.targetDistanceKm || prev.distanceKm) + validDeltaKm).toFixed(4)),
                 calories: prev.calories + addedKcal,
@@ -343,16 +385,13 @@ export default function App() {
           lastPosTime = now;
         },
         (err) => {
-          // Only stop tracking if permission is explicitly denied; ignore temporary timeouts
+          // Keep indoor step pedometer running even if GPS times out
           if (err?.code === 1) {
             setSession((prev) => ({
               ...prev,
-              isRunning: false,
               gpsLocked: false,
               locationStatus: 'denied',
-              currentSpeedKmh: 0,
             }));
-            showToast('Location access blocked by browser. Allow Location in site settings.');
           }
         },
         { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
@@ -363,7 +402,7 @@ export default function App() {
       const now = Date.now();
       setSession((prev) => {
         const stationaryForMs = now - (prev.lastMovedAt || 0);
-        const isCurrentlyMoving = prev.lastMovedAt > 0 && stationaryForMs < 5000;
+        const isCurrentlyMoving = prev.lastMovedAt > 0 && stationaryForMs < 4000;
         const restingBpm = Number(telemetry.restingHr || 62);
 
         return {
@@ -375,24 +414,23 @@ export default function App() {
       });
     }, 1000);
 
-    // Smoothly step distance & footsteps 1-by-1 toward real GPS targetDistanceKm
+    // Smoothly step distance toward GPS targetDistanceKm without overwriting pedometer steps
     const stepTicker = setInterval(() => {
       setSession((prev) => {
         const targetKm = Number(prev.targetDistanceKm || 0);
         const currentKm = Number(prev.distanceKm || 0);
-        const strideKm = prev.activityMode === 'run' ? 0.00105 : 0.00076; // ~1.05m run, ~0.76m walk
-        const targetSteps = prev.activityMode === 'cycle' ? 0 : Math.floor(targetKm / strideKm);
+        const strideKm = prev.activityMode === 'run' ? 0.00105 : 0.00076;
+        const gpsSteps = prev.activityMode === 'cycle' ? 0 : Math.floor(currentKm / strideKm);
         const currentSteps = Number(prev.steps || 0);
 
-        if (currentKm >= targetKm && currentSteps >= targetSteps) {
+        if (currentKm >= targetKm && currentSteps >= gpsSteps) {
           return prev;
         }
 
         const gapKm = targetKm - currentKm;
-        // Smooth increment (at least 0.001 km = 1 meter per tick, never an instant jump)
         const stepKm = gapKm > 0 ? Math.min(gapKm, Math.max(0.001, gapKm * 0.15)) : 0;
         const nextKm = Number((currentKm + stepKm).toFixed(4));
-        const nextSteps = currentSteps < targetSteps ? currentSteps + 1 : currentSteps;
+        const nextSteps = Math.max(currentSteps, gpsSteps);
 
         return {
           ...prev,
@@ -405,13 +443,14 @@ export default function App() {
     return () => {
       clearInterval(timer);
       clearInterval(stepTicker);
+      stopPedometer();
       if (gpsWatchId !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
         navigator.geolocation.clearWatch(gpsWatchId);
       }
     };
   }, [session.isRunning, telemetry.restingHr]);
 
-  const handleToggleLiveTracking = (shouldRun) => {
+  const handleToggleLiveTracking = async (shouldRun) => {
     if (!shouldRun) {
       setSession((s) => ({
         ...s,
@@ -422,14 +461,23 @@ export default function App() {
       return;
     }
 
+    await requestMotionPermission();
+
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
-      setSession((s) => ({ ...s, locationStatus: 'unsupported' }));
-      showToast('GPS location is not supported on this browser.');
+      setSession((s) => ({
+        ...s,
+        isRunning: true,
+        gpsLocked: false,
+        locationStatus: 'unsupported',
+        currentSpeedKmh: 0,
+        liveBpm: Number(telemetry.restingHr || 62),
+      }));
+      showToast('Step sensor active! Start walking to count every step.');
       return;
     }
 
     setSession((s) => ({ ...s, locationStatus: 'requesting' }));
-    showToast('Connecting to GPS location...');
+    showToast('Connecting GPS & step sensor...');
 
     const onLocationSuccess = (pos) => {
       const { latitude, longitude, accuracy } = pos.coords;
@@ -443,21 +491,20 @@ export default function App() {
         currentSpeedKmh: 0,
         liveBpm: Number(telemetry.restingHr || 62),
       }));
-      showToast('Location locked! Start moving to track exact distance.');
+      showToast('GPS + Step Sensor locked! Walk indoors or outdoors to count steps.');
     };
 
     const onLocationFailure = (err) => {
+      // Fall back to Indoor Step Pedometer so walking inside a house still counts every step!
       setSession((s) => ({
         ...s,
-        isRunning: false,
+        isRunning: true,
         gpsLocked: false,
         locationStatus: err?.code === 1 ? 'denied' : 'unsupported',
+        currentSpeedKmh: 0,
+        liveBpm: Number(telemetry.restingHr || 62),
       }));
-      showToast(
-        err?.code === 1
-          ? 'Browser blocked location. Tap the lock/site icon in your address bar → Allow Location.'
-          : 'Could not lock GPS signal. Check device location and try again.'
-      );
+      showToast('Indoor Step Sensor active! Walk anywhere to count your steps.');
     };
 
     navigator.geolocation.getCurrentPosition(
